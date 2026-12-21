@@ -67,7 +67,7 @@ export const STYLES: StyleDef[] = [
   { id: 'Jazz-Medium Swing', name: 'Medium Swing', group: 'Jazz', family: 'swing', tempo: 120, chords: 'piano', bass: 'bass', pad: '' },
   { id: 'Jazz-Medium Up Swing', name: 'Medium Up Swing', group: 'Jazz', family: 'swing', tempo: 160, chords: 'piano', bass: 'bass', pad: '' },
   { id: 'Jazz-Up Tempo Swing', name: 'Up Tempo Swing', group: 'Jazz', family: 'swing', tempo: 240, chords: 'piano', bass: 'bass', pad: '' },
-  { id: 'Jazz-Slow Swing', name: 'Slow Swing', group: 'Jazz', family: 'swing', tempo: 80, chords: 'piano', bass: 'bass', pad: '', brushes: true },
+  { id: 'Jazz-Slow Swing', name: 'Slow Swing', group: 'Jazz', family: 'swing', tempo: 80, chords: 'piano', bass: 'bass', pad: '' },
   { id: 'Jazz-Swing Two/Four', name: 'Swing Two-Feel', group: 'Jazz', family: 'twofeel', tempo: 120, chords: 'piano', bass: 'bass', pad: '' },
   { id: 'Jazz-Ballad Swing', name: 'Ballad Swing', group: 'Jazz', family: 'balladSwing', tempo: 60, chords: 'piano', bass: 'bass', pad: '', brushes: true },
   { id: 'Jazz-Ballad Even', name: 'Ballad Even', group: 'Jazz', family: 'ballad', tempo: 60, chords: 'piano', bass: 'bass', pad: 'strings', brushes: true },
@@ -103,7 +103,12 @@ export const STYLES: StyleDef[] = [
 
 const BY_ID = new Map(STYLES.map((s) => [s.id, s]))
 
-/** Pick an accompaniment style from the song's groove or style text. */
+/**
+ * Pick an accompaniment style from the song's groove or style text. In iReal Pro the groove (the
+ * style picked in its player) alone decides the band and the text is only a label, so a groove we
+ * have is always used as is. The text is a guess for charts shared without one, and for iReal
+ * grooves we lack.
+ */
 export function styleFor(groove: string, styleText: string): StyleDef {
   if (groove && BY_ID.has(groove)) return BY_ID.get(groove)!
   const s = (groove || styleText).toLowerCase()
@@ -114,29 +119,31 @@ export function styleFor(groove: string, styleText: string): StyleDef {
     if (/bolero/.test(s)) return 'Latin-Cuba: Bolero'
     if (/cha ?cha/.test(s)) return 'Latin-Cuba: Cha Cha Cha'
     if (/tango/.test(s)) return 'Latin-Argentina: Tango'
-    if (/son|salsa|mambo|merengue|calypso/.test(s)) return 'Latin-Cuba: Son Montuno 2–3'
+    if (/\bson\b|salsa|mambo|merengue|calypso/.test(s)) return 'Latin-Cuba: Son Montuno 2–3'
     if (/afro|12\/8/.test(s)) return 'Jazz-Afro 12/8'
     if (/latin/.test(s)) return 'Jazz-Latin'
     if (/gypsy/.test(s)) return 'Jazz-Gypsy Jazz'
     if (/reggae/.test(s)) return 'Pop-Reggae'
-    if (/disco/.test(s)) return 'Pop-Disco'
+    if (/disco|house/.test(s)) return 'Pop-Disco'
     if (/funk/.test(s)) return /jazz/.test(s) ? 'Jazz-Funk' : 'Pop-Funk'
-    if (/soul|r.?n.?b/.test(s)) return 'Pop-Soul'
+    // charts iReal users labelled "Soul Ballad" and gave a groove run at 58 to 89 bpm: slower than Soul
+    if (/soul ballad/.test(s)) return 'Pop-Ballad'
+    if (/soul|\br ?(&|'?n'?|and) ?b\b/.test(s)) return 'Pop-Soul'
     if (/shuffle|blues/.test(s)) {
       if (/slow/.test(s)) return 'Jazz-Slow Swing'
       if (/medium blues|fast blues|^blues$/.test(s)) return 'Jazz-Medium Swing'
       return 'Jazz-Shuffle'
     }
     if (/country|bluegrass|folk/.test(s)) return /bluegrass/.test(s) ? 'Pop-Bluegrass' : 'Pop-Country'
-    if (/pop ballad|rock ballad|soul ballad|country ballad|slow rock|slow ballad|folk ballad/.test(s)) return 'Pop-Ballad'
+    if (/pop ballad|rock ballad|country ballad|slow rock|slow ballad|folk ballad/.test(s)) return 'Pop-Ballad'
     if (/rock|pop|electro/.test(s)) return 'Pop-Rock'
     if (/even 16|smooth/.test(s)) return 'Pop-Smooth'
     if (/even 8/.test(s)) return 'Jazz-Even 8ths'
     if (/ballad.*even|even.*ballad/.test(s)) return 'Jazz-Ballad Even'
-    if (/ballad/.test(s)) return 'Jazz-Ballad Swing'
+    if (/ballad|long notes/.test(s)) return 'Jazz-Ballad Swing'
     if (/two|2.?feel/.test(s)) return 'Jazz-Swing Two/Four'
-    if (/up tempo|fast|bebop/.test(s)) return 'Jazz-Up Tempo Swing'
-    if (/medium up/.test(s)) return 'Jazz-Medium Up Swing'
+    if (/up.?tempo|fast|bebop/.test(s)) return 'Jazz-Up Tempo Swing'
+    if (/medium up|^up\b/.test(s)) return 'Jazz-Medium Up Swing'
     if (/slow|medium slow/.test(s)) return 'Jazz-Slow Swing'
     return 'Jazz-Medium Swing'
   })()

@@ -11,6 +11,9 @@ async function warmSounds(signal: AbortSignal) {
   await navigator.serviceWorker.ready
   while (!signal.aborted && !navigator.serviceWorker.controller) await pause(500)
   if (signal.aborted || !('caches' in window)) return
+  // recordings kept by earlier versions, under the names they used: nothing reads them any more
+  for (const name of await caches.keys())
+    if (name === 'samples' || (name.startsWith('jazz-sounds-') && name !== __SAMPLE_CACHE__)) await caches.delete(name)
   const cache = await caches.open(__SAMPLE_CACHE__)
   const saved = new Set((await cache.keys()).map(req => new URL(req.url).pathname))
   for (const url of __SAMPLES__) {

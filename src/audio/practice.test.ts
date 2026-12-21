@@ -96,6 +96,76 @@ test('a practice edit on a single-bar chorus stays in the selected key and tempo
     expect(player.last?.chorus).toBe(1)
   }
 })
+/** a player whose sounds never finish loading, so no beat of a restarted take is ever heard */
+function loadingPlayer() {
+  const anything: unknown = new Proxy(() => {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : anything), apply: () => anything, set: () => true })
+  const player = new Player()
+  player.ensureCtx = () => anything as AudioContext
+  return player
+}
+test('settings changed again before the next beat keep the bar, not the top of the tune', () => {
+  const fetched = globalThis.fetch
+  globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch
+  try {
+    const s = { ...DEFAULT_SETTINGS, countIn: '1' as const, intro: true }
+    const player = loadingPlayer()
+    void player.play(song, s)
+    // before anything sounds, the count-in and the intro are still to come
+    player.restart(song, { ...s, tempo: 100 }, { tempo: 100 })
+    expect(player.settings).toMatchObject({ countIn: '1', intro: true, tempo: 100 })
+    const bar = buildPerformance(song, { ...s, countIn: 'off', intro: false }).visuals.find((v) => v.order === 22)!
+    player.last = bar
+    for (const tempo of [105, 110, 115]) {
+      player.restart(song, { ...s, tempo }, { tempo })
+      expect(player.position?.order).toBe(23)
+      expect(player.settings).toMatchObject({ countIn: 'off', intro: false, tempo })
+    }
+    // on that bar's first beat it still counts as just started; on its second it has been heard
+    player.last = player.position
+    player.restart(song, { ...s, tempo: 120 }, { tempo: 120 })
+    expect(player.position?.order).toBe(23)
+    player.last = { ...player.position!, beat: 1 }
+    player.restart(song, { ...s, tempo: 125 }, { tempo: 125 })
+    expect(player.position?.order).toBe(24)
+    // a loop keeps its bar and pass
+    const looped = { ...s, countIn: 'off' as const, loop: [4, 7] as [number, number] }
+    void player.play(song, looped, 0)
+    player.last = buildPerformance(song, looped).visuals.find((v) => v.chorus === 2 && v.measure === 5)!
+    for (const tempo of [105, 110]) {
+      player.restart(song, { ...looped, tempo }, { tempo })
+      expect(player.position).toMatchObject({ measure: 6, chorus: 2 })
+    }
+    player.stop()
+    expect(player.position).toBe(null)
+  } finally {
+    globalThis.fetch = fetched
+  }
+})
+test('a held key or dragged slider restarts at once, then once more when it rests', async () => {
+  const g = globalThis as { window?: unknown }
+  const had = g.window
+  g.window ??= globalThis
+  try {
+    const player = new Player()
+    const heard: Partial<PlaySettings>[] = []
+    player.playing = true
+    player.restart = (_, s, patch) => void heard.push({ tempo: s.tempo, repeats: s.repeats, ...patch })
+    const s = { ...DEFAULT_SETTINGS, repeats: 3 }
+    for (const tempo of [105, 110, 115, 120]) player.change(song, { ...s, tempo }, { tempo })
+    player.change(song, { ...s, tempo: 120, repeats: 4 }, { repeats: 4 })
+    expect(heard).toEqual([{ tempo: 105, repeats: 3 }])
+    await new Promise((r) => setTimeout(r, 300))
+    expect(heard).toEqual([{ tempo: 105, repeats: 3 }, { tempo: 120, repeats: 4 }])
+    // stopping forgets a change still waiting
+    player.change(song, s, { tempo: 90 })
+    player.change(song, s, { tempo: 95 })
+    player.stop()
+    await new Promise((r) => setTimeout(r, 300))
+    expect(heard.length).toBe(3)
+  } finally {
+    g.window = had
+  }
+})
 test('half-length bars cue every chord, including repeats', () => {
   const perf = buildPerformance({ ...song, music: '[C,D,E,F|x   Z' }, { ...DEFAULT_SETTINGS, repeats: 1, barLength: 0.5 })
   for (const measure of [0, 1]) expect(perf.visuals.filter((v) => v.measure === measure).map((v) => v.beat)).toEqual([0, 0.5, 1, 1.5])

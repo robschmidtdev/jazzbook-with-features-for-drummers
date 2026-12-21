@@ -1,11 +1,12 @@
 // App state: built-in library + user data persisted in IndexedDB.
+import type { ReviewItem } from '../lib/importReview'
 import { createStore, getMany, promisifyRequest } from 'idb-keyval'
 import { useSyncExternalStore } from 'react'
 import { CLICK_SOUNDS } from '../audio/drums'
 import { DEFAULT_SETTINGS, type PlaySettings } from '../audio/engine'
 import { TRANSPOSING, type ChordNames, type Instrument, type Spelling } from '../lib/chords'
 import type { GuitarVoicings } from '../lib/guitar'
-import { newId, type Song } from '../lib/ireal'
+import { newId, type ParsedLink, type Song } from '../lib/ireal'
 import * as pl from './playlists'
 
 export interface Playlist {
@@ -383,19 +384,56 @@ export function importSongs(songs: Omit<Song, 'id'>[], playlistName?: string): s
   return ids
 }
 
+/**
+ * Adds the picked songs of a reviewed import: `items` are the songs of all `links` in order. A link
+ * with a name becomes a playlist of all its songs, with the library's own version of the skipped
+ * ones. Returns the song to open and the playlist holding it.
+ */
+export function importReviewed(links: ParsedLink[], items: ReviewItem[], picked: Set<number>): { open: string | null; playlist: string | null } {
+  const ids: (string | undefined)[] = []
+  items.forEach((x, i) => ids.push(picked.has(i) ? newId() : (x.match?.id ?? (x.repeatOf === undefined ? undefined : ids[x.repeatOf]))))
+  const songs = ids.flatMap((id, i) => (id && picked.has(i) ? [{ ...items[i].song, id }] : []))
+  setUser(addSongs(songs))
+  let playlist: string | null = null
+  let start = 0
+  for (const { name, songs: { length } } of links) {
+    const list = [...new Set(ids.slice(start, start + length).filter((id) => id !== undefined))]
+    start += length
+    if (!name || !list.length) continue
+    const had = samePlaylist(name, list)
+    const id = had?.id ?? newId()
+    if (!had) setUser((u) => pl.create(u, id, name, list, state.builtinPlaylists))
+    if (links.length === 1) playlist = id
+  }
+  return { open: (playlist ? ids.find((id) => id) : songs[0]?.id) ?? ids.find((id) => id) ?? null, playlist }
+}
+
+/** the user's playlist with these songs and this name, maybe with a number after it: the same one imported before */
+export function samePlaylist(name: string, songs: string[]): Playlist | undefined {
+  const base = (n: string) => n.trim().toLowerCase().replace(/ \d+$/, '')
+  return state.user.playlists.find((p) => base(p.name) === base(name) && p.songs.join() === songs.join())
+}
+
+const addSongs = (songs: Song[]) => {
+  const now = Date.now()
+  return (u: UserData): UserData => {
+    if (!songs.length) return u
+    const next = { ...u.songs }
+    const imported = { ...u.imported }
+    for (const s of songs) {
+      next[s.id] = s
+      imported[s.id] = now
+    }
+    return { ...u, songs: next, imported }
+  }
+}
+
 export function prepareImport(songs: Omit<Song, 'id'>[], playlistName?: string) {
   const ids = songs.map(() => newId())
   const playlist = playlistName && songs.length ? { id: newId(), name: playlistName } : null
-  const now = Date.now()
+  const add = addSongs(songs.map((s, i) => ({ ...s, id: ids[i] })))
   const apply = (u: UserData) => {
-    const next = { ...u.songs }
-    const imported = { ...u.imported }
-    songs.forEach((s, i) => {
-      const id = ids[i]
-      next[id] = { ...s, id }
-      imported[id] = now
-    })
-    const withSongs = { ...u, songs: next, imported }
+    const withSongs = add(u)
     return playlist ? pl.create(withSongs, playlist.id, playlist.name, ids, state.builtinPlaylists) : withSongs
   }
   return {ids,apply}

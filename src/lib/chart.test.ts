@@ -198,3 +198,12 @@ describe('extraGap', () => {
     expect(extraGap([{ spacer: 2 }], 0)).toBeCloseTo(0.9)
   })
 })
+
+test('">" in a text does not end it early', () => {
+  for (const [typed, kept] of [['a > b', 'a › b'], ['Solo -> head', 'Solo → head'], ['x < y', 'x < y']]) {
+    const { cells } = textToCells(`[A] 4/4 C "${typed}" | F | G | C |`)
+    const back = parseMusic(serializeMusic(cells))
+    expect(back.length).toBe(cells.length)
+    expect(back.flatMap((c) => (c.text ? [c.text] : []))).toEqual([kept])
+  }
+})

@@ -1,4 +1,5 @@
 // Settings sections: optional account (sign in to sync) and backup/restore file.
+import { loadPart } from '../lib/update'
 import { useEffect, useRef, useState } from 'react'
 import { saveFile, sharesFiles } from '../lib/saveFile'
 import { getState, mergePrefs, saveData, useStore } from '../state/store'
@@ -27,7 +28,7 @@ function summary(u: Parameters<typeof dataSummary>[0]): string {
   return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
 }
 
-const backup = () => import('../sync/backup')
+const backup = () => loadPart(() => import('../sync/backup'), 'settings')
 
 /** Saves a backup file of everything on this device; returns its file name, or '' when it wasn't handed over. */
 async function saveBackup(): Promise<string> {

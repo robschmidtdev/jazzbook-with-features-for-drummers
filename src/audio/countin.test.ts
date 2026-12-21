@@ -130,4 +130,32 @@ describe('MIDI export', () => {
     expect(off.filter(isClick)).toEqual([])
     expect(full.filter((n) => !isClick(n))).toEqual(half.filter((n) => !isClick(n)))
   })
+  test('every click lands on a beat, through each practice tempo', async () => {
+    const song = { ...byTitle('Autumn Leaves'), bpm: 120 }
+    const s = { ...DEFAULT_SETTINGS, metronome: true, click1: 'click', click2: 'click', repeats: 4, practiceTempo: 20, volumes: { bass: 0, chords: 0, drums: 0, pad: 0 } } as const
+    const b = new Uint8Array(await renderMidi(song, s).arrayBuffer())
+    const tempos: number[] = []
+    const clicks: number[] = []
+    let [p, tick] = [22, 0]
+    while (p < b.length) {
+      let delta = 0
+      do delta = (delta << 7) | (b[p] & 0x7f)
+      while (b[p++] & 0x80)
+      tick += delta
+      const st = b[p++]
+      if (st === 0xff) {
+        if (b[p] === 0x51) tempos.push(Math.round(60e6 / ((b[p + 2] << 16) | (b[p + 3] << 8) | b[p + 4])))
+        p += 2 + b[p + 1]
+      } else if ((st & 0xf0) === 0xc0) p += 1
+      else {
+        if ((st & 0xf0) === 0x90) clicks.push(tick)
+        p += 2
+      }
+    }
+    expect(tempos).toEqual([120, 140, 160, 180])
+    expect(clicks[0]).toBe(0)
+    expect(clicks.length).toBeGreaterThan(100)
+    // within one tick (a thousandth of a second): times are rounded to whole ticks
+    expect(clicks.filter((t) => Math.min(t % 480, 480 - (t % 480)) > 1)).toEqual([])
+  })
 })

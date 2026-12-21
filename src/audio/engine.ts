@@ -131,6 +131,9 @@ export function effectiveTempo(song: Song, s: PlaySettings): number {
   return [s.tempo, song.bpm].find((v) => Number.isFinite(v) && v > 0) ?? resolveStyle(song, s).tempo
 }
 
+/** seconds before a performance's first beat */
+const LEAD_IN = 0.05
+
 /**
  * Build every event of a performance starting at play-order position `startAt`.
  * A loop is built a couple of minutes at a time, starting at pass `firstPass`; the player
@@ -245,7 +248,7 @@ export function buildPerformance(song: Song, s: PlaySettings, startAt = 0, first
       }
     }
   }
-  let time = 0.05
+  let time = LEAD_IN
   // count-in
   const firstM = measures[slots[0]?.measure ?? 0]
   const quarters = firstM?.beats || 4
@@ -997,6 +1000,9 @@ function scheduleEvent(ctx: BaseAudioContext, g: Graph, e: Ev, offset: number) {
 
 export type PlayerListener = (v: Visual | null, playing: boolean, loading: boolean) => void
 
+/** a control held down or dragged restarts the band once it rests this long (ms) */
+const RESTART_REST = 200
+
 /** seconds of music scheduled at once while the page is hidden */
 const HIDDEN_AHEAD = 90
 
@@ -1023,6 +1029,10 @@ export class Player {
   private bufferedUntil = Infinity
   private token = 0
   private tempoOrigin = 0
+  /** how the current take began, for a change made before its first beat is heard */
+  private started: { at: number; bar: Visual | null; countIn: PlaySettings['countIn']; intro: boolean } = { at: 0, bar: null, countIn: 'off', intro: true }
+  private changedAt = -Infinity
+  private waiting: { timer: number; patch: Partial<PlaySettings> } | null = null
   private onHide: (() => void) | null = null
   private scheduledNotes: Extract<Ev, { kind: 'note' }>[] = []
 
@@ -1051,6 +1061,10 @@ export class Player {
       this.errorListeners.delete(fn)
     }
   }
+  /** the bar being heard, or right after a restart the bar about to start */
+  get position(): Visual | null {
+    return this.last ?? this.started.bar
+  }
   private emit() {
     for (const l of this.listeners) l(this.last, this.playing, this.loading)
   }
@@ -1071,6 +1085,7 @@ export class Player {
     this.settings = s
     if (startAt === 0 && firstPass === 0) newKeySeed()
     const perf = buildPerformance(song, s, startAt, firstPass, this.tempoOrigin)
+    this.started = { at: startAt, bar: perf.visuals.find((v) => v.order >= 0) ?? null, countIn: s.countIn, intro: s.intro }
     this.loaded = 0
     this.loading = true
     this.playing = true
@@ -1147,7 +1162,7 @@ export class Player {
     if (!p || p.nextPass === undefined || !this.song) return
     const next = buildPerformance(this.song, { ...this.settings, countIn: 'off' }, 0, p.nextPass, this.tempoOrigin)
     // every new event starts at or after p.end, so the arrays stay in time order
-    const shift = p.end - 0.05
+    const shift = p.end - LEAD_IN
     for (const e of next.events) {
       this.sequence.select(e)
       p.events.push({ ...e, time: e.time + shift })
@@ -1211,7 +1226,7 @@ export class Player {
   /** Apply Reset/Undo to the current take without changing its form mid-chorus. */
   resetSongSettings(patch: Pick<PlaySettings, 'tempo' | 'transpose' | 'style' | 'repeats'>) {
     if (!this.playing || !this.song) return
-    const at = this.last
+    const at = this.position
     let repeats = patch.repeats
     if (at && !at.loop && at.order >= 0) {
       const pass = at.chorus + 1
@@ -1231,25 +1246,52 @@ export class Player {
   /** restart from the current position with new settings */
   restart(song: Song, s: PlaySettings, patch: Partial<PlaySettings>) {
     if (!this.playing) return
-    const last = this.last
+    // Until the new take's first beat, the last one heard is unknown: start again from the same bar.
+    const heard = !!this.last && this.last.order >= 0
+    const last = heard ? this.last : this.started.bar
     // A manual tempo becomes the new starting point, even many passes into a ramp.
     // Resume this bar so crossing a loop boundary cannot immediately add another step.
     const rebase = patch.tempo !== undefined && s.practiceTempo > 0
     if (rebase) this.tempoOrigin = last?.chorus ?? 0
     const keepBar = rebase || (patch.transpose !== undefined && s.practiceTranspose !== 0)
-    const advance = keepBar ? 0 : 1
+    // still on the first beat since the last restart: play that bar, or a held key would skip one
+    const advance = keepBar || !heard || this.last === this.started.bar ? 0 : 1
+    // nothing has sounded yet: the count-in is still to come
+    const countIn = this.last ? 'off' : (patch.countIn ?? this.started.countIn)
     if (s.loop && last?.loop && last.measure >= 0) {
       // keep the pass count (and so the practice tempo and key) where it was
       const lo = Math.min(s.loop[0], s.loop[1])
-      void this.play(song, { ...s, countIn: 'off' }, last.measure - lo + advance, last.chorus)
+      void this.play(song, { ...s, countIn }, last.measure - lo + advance, last.chorus)
       return
     }
-    const pos = last && last.order >= 0 ? last.order + advance : 0
-    void this.play(song, { ...s, countIn: 'off', intro: pos === 0 && !keepBar ? s.intro : false }, pos)
+    const pos = last ? last.order + advance : this.started.at
+    void this.play(song, { ...s, countIn, intro: !heard && (patch.intro ?? this.started.intro) }, pos)
+  }
+
+  /** restart for a setting changed by hand: at once, then again when a held key or dragged slider rests */
+  change(song: Song, s: PlaySettings, patch: Partial<PlaySettings>) {
+    if (!this.playing) return
+    const now = performance.now()
+    const resting = now - this.changedAt > RESTART_REST
+    this.changedAt = now
+    if (resting && !this.waiting) return this.restart(song, s, patch)
+    if (this.waiting) clearTimeout(this.waiting.timer)
+    const all = { ...this.waiting?.patch, ...patch }
+    const next = { ...s, ...all }
+    this.settings = next
+    this.waiting = {
+      patch: all,
+      timer: window.setTimeout(() => {
+        this.waiting = null
+        this.restart(song, { ...this.settings, ...all }, all)
+      }, RESTART_REST),
+    }
   }
 
   stop(emit = true) {
     this.token++
+    if (this.waiting) clearTimeout(this.waiting.timer)
+    this.waiting = null
     if (this.timer) clearInterval(this.timer)
     if (this.onHide) document.removeEventListener('visibilitychange', this.onHide)
     this.onHide = null
@@ -1267,6 +1309,7 @@ export class Player {
     this.playing = false
     this.loading = false
     this.last = null
+    this.started = { ...this.started, bar: null }
     if (emit) this.emit()
   }
 
@@ -1354,9 +1397,15 @@ const GM_DRUM: Partial<Record<Drum, number>> = {
 
 export function renderMidi(song: Song, s: PlaySettings): Blob {
   const perf = buildPerformance(song, { ...s, countIn: 'off', loop: null, repeats: s.repeats || 3 })
-  const tempo = effectiveTempo(song, s)
   const PPQ = 480
-  const toTicks = (sec: number) => Math.round((sec * tempo * PPQ) / 60)
+  // each tempo from where it starts, so practice tempo changes stay on the grid; the lead-in is cut
+  const tempos = [{ time: LEAD_IN, tick: 0, tempo: perf.visuals[0]?.tempo ?? effectiveTempo(song, s) }]
+  const exactTick = (sec: number) => {
+    const from = tempos.findLast((t) => t.time <= sec + 1e-6) ?? tempos[0]
+    return Math.max(0, from.tick + ((sec - from.time) * from.tempo * PPQ) / 60)
+  }
+  for (const v of perf.visuals) if (v.tempo !== tempos[tempos.length - 1].tempo) tempos.push({ time: v.time, tick: exactTick(v.time), tempo: v.tempo })
+  const toTicks = (sec: number) => Math.round(exactTick(sec))
   const chanOf: Record<Track, number> = { chords: 0, pad: 1, bass: 2, drums: 9 }
   type Raw = { tick: number; data: number[] }
   const raws: Raw[] = []
@@ -1379,16 +1428,19 @@ export function renderMidi(song: Song, s: PlaySettings): Blob {
       raws.push({ tick: toTicks(e.time) + 60, data: [0x89, n, 0] })
     }
   }
-  raws.sort((a, b) => a.tick - b.tick || (a.data[0] & 0xf0) - (b.data[0] & 0xf0))
+  for (const t of tempos) {
+    const usPerQ = Math.round(60000000 / t.tempo)
+    raws.push({ tick: Math.round(t.tick), data: [0xff, 0x51, 0x03, (usPerQ >> 16) & 0xff, (usPerQ >> 8) & 0xff, usPerQ & 0xff] })
+  }
+  // at the same tick: tempo, then note-offs, then note-ons
+  const rank = (r: Raw) => (r.data[0] === 0xff ? 0 : r.data[0] & 0xf0)
+  raws.sort((a, b) => a.tick - b.tick || rank(a) - rank(b))
   const bytes: number[] = []
   const vlq = (n: number) => {
     const out = [n & 0x7f]
     while ((n >>= 7)) out.unshift((n & 0x7f) | 0x80)
     bytes.push(...out)
   }
-  const usPerQ = Math.round(60000000 / tempo)
-  vlq(0)
-  bytes.push(0xff, 0x51, 0x03, (usPerQ >> 16) & 0xff, (usPerQ >> 8) & 0xff, usPerQ & 0xff)
   for (const [ch, prog] of progs) {
     vlq(0)
     bytes.push(0xc0 | ch, prog)

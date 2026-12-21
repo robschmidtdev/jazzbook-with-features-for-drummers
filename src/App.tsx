@@ -1,4 +1,8 @@
 import { recorder } from './record/recorder'
+import { ImportReview } from './components/ImportReview'
+import { ToolBoundary } from './components/ToolBoundary'
+import { reviewImport, type ReviewItem } from './lib/importReview'
+import { loadPart, takeReopen } from './lib/update'
 import { lazy, Suspense } from 'react'
 import { Changelog } from './components/Changelog'
 import { PracticeMenu, QuickStart, Presets, tools, useKeepAwake, type Tool } from './components/Practice'
@@ -43,7 +47,7 @@ import {
   getState,
   flushPersist,
   init,
-  importSongs, prepareImport, saveData,
+  importReviewed, importSongs, prepareImport, samePlaylist, saveData,
   markViewed,
   movePlaylistSong,
   removeFromPlaylist,
@@ -139,9 +143,9 @@ const OLD_BUILTIN: [name: string, now: string | null][] = [
   ['Country', null],
 ]
 
-const HarmonyLab=lazy(()=>import('./components/HarmonyLab').then(m=>({default:m.HarmonyLab})))
-const GuitarTrainer=lazy(()=>import('./components/GuitarTrainer').then(m=>({default:m.GuitarTrainer})))
-const SheetMusic=lazy(()=>import('./components/SheetMusic').then(m=>({default:m.SheetMusic})))
+const HarmonyLab=lazy(()=>loadPart(()=>import('./components/HarmonyLab'),'harmony').then(m=>({default:m.HarmonyLab})))
+const GuitarTrainer=lazy(()=>loadPart(()=>import('./components/GuitarTrainer'),'guitar').then(m=>({default:m.GuitarTrainer})))
+const SheetMusic=lazy(()=>loadPart(()=>import('./components/SheetMusic'),'sheets').then(m=>({default:m.SheetMusic})))
 
 const DIAGRAM_MODES = ['off', 'piano', 'guitar', 'ukulele', 'live'] as const
 const DIAGRAM_LABELS = { off: 'Off', piano: 'Piano', guitar: 'Guitar', ukulele: 'Ukulele', live: 'Live voicing' }
@@ -266,6 +270,53 @@ export default function App() {
     }
   }, [toast])
 
+  // songs waiting for the user to look over: what is new, different or skipped
+  const [pending, setPending] = useState<PendingImport | null>(null)
+  const finishImport = useCallback(
+    ({ links, items }: PendingImport, picked: Set<number>) => {
+      setPending(null)
+      const { open, playlist } = importReviewed(links, items, picked)
+      const skipped = items.filter((x) => x.kind === 'same').length
+      const n = (x: number) => `${x.toLocaleString()} song${x === 1 ? '' : 's'}`
+      setQuery('')
+      setToast(picked.size ? `Added ${n(picked.size)}${skipped ? `, skipped ${skipped.toLocaleString()} you have` : ''}` : 'Added the playlist')
+      go({ list: playlist ? `pl:${playlist}` : picked.size ? 'imported' : 'all', song: open })
+    },
+    [go, setToast],
+  )
+  /** `ask`: the user has not said yes yet (a link opened the page), so even new songs are shown first */
+  const startImport = useCallback(
+    (parsed: ParsedLink[], ask: boolean) => {
+      const links = parsed.filter((p) => p.songs.length)
+      const { trash, deleted } = getState().user
+      const library = allSongs().filter((s) => !trash[s.id] && !deleted[s.id])
+      const items = reviewImport(links.flatMap((p) => p.songs), library)
+      const [only] = items
+      const known = items.map((x) => x.match?.id ?? '')
+      const had = links.length === 1 && links[0].name && items.every((x) => x.kind === 'same') ? samePlaylist(links[0].name, [...new Set(known)]) : undefined
+      if (had) {
+        setQuery('')
+        setToast(`You already have “${had.name}”`)
+        go({ list: `pl:${had.id}`, song: known[0] })
+      } else if (items.length === 1 && only.match && only.kind === 'same') {
+        setQuery('')
+        setToast(`“${only.match.title}” is already in your library`)
+        go({ list: 'all', song: only.match.id })
+      } else if (!ask && items.every((x) => x.kind === 'new')) finishImport({ links, items }, new Set(items.keys()))
+      else setPending({ links, items })
+    },
+    [finishImport, go, setToast],
+  )
+
+  // a reload for a new version interrupted this dialog
+  const reopened = useRef(false)
+  useEffect(() => {
+    if (!ready || reopened.current) return
+    reopened.current = true
+    const was = takeReopen()
+    if (was === 'settings' || (song && (was === 'harmony' || was === 'guitar' || was === 'sheets'))) setDialog(was)
+  }, [ready, song])
+
   // handle shared links: #import=<irealb link>
   useEffect(() => {
     if (!ready) return
@@ -274,11 +325,10 @@ export default function App() {
       if (!m) return
       try {
         const link = decodeURIComponent(m[1])
-        const { name, songs } = parseLink(link)
-        if (!songs.length) throw new Error('Empty link')
-        const ids = importSongs(songs, name)
-        go({ list: 'imported', song: ids[0] ?? null }, true)
-        setToast(`Imported ${songs.length} song${songs.length === 1 ? '' : 's'}`)
+        const parsed = parseLink(link)
+        if (!parsed.songs.length) throw new Error('Empty link')
+        go({ list: 'all', song: null, edit: false }, true)
+        startImport([parsed], true)
       } catch {
         go({ list: 'all', song: null, edit: false }, true)
         setToast('Could not read the shared link')
@@ -287,7 +337,7 @@ export default function App() {
     run()
     window.addEventListener('hashchange', run)
     return () => window.removeEventListener('hashchange', run)
-  }, [ready, go])
+  }, [ready, go, startImport])
 
   // links to the built-in lists from before the curated ones (#l=pl:bp<n>): the closest list now, and say so
   useEffect(() => {
@@ -363,16 +413,7 @@ export default function App() {
 
   // a chord chart link pasted into the search: offer to import it instead of searching for its text
   const queryLinks = useMemo(() => findLinks(query), [query])
-  const importLinks = useCallback(
-    (parsed: ParsedLink[]) => {
-      const { ids, n } = importParsed(parsed)
-      setQuery('')
-      setToast(`Imported ${n} song${n === 1 ? '' : 's'}`)
-      go({ list: 'imported', song: ids[0] ?? null })
-    },
-    [go, setToast],
-  )
-  const linkImport = queryLinks.length ? <LinkImport links={queryLinks} onImport={importLinks} onClear={() => setQuery('')} /> : null
+  const linkImport = queryLinks.length ? <LinkImport links={queryLinks} onImport={(parsed) => startImport(parsed, false)} onClear={() => setQuery('')} /> : null
 
   const visibleList = useMemo(() => {
     const f = query.startsWith('chords:') ? currentList.songs.filter(s => matchingProgression(s, query.slice(7).trim())) : filterSongs(currentList.songs, query)
@@ -439,7 +480,7 @@ export default function App() {
     (patch: Partial<PlaySettings>, rebuild: boolean) => {
       if (!song) return
       // fewer choruses than already played (or leaving "until stopped" late): this chorus becomes the last
-      const at = player.playing ? player.last : null
+      const at = player.playing ? player.position : null
       if (patch.repeats && at && at.order >= 0 && !at.loop && patch.repeats < at.chorus + 1) patch = { ...patch, repeats: at.chorus + 1 }
       const songKeys = ['tempo', 'transpose', 'style', 'repeats'] as const
       const sp: Record<string, unknown> = {}
@@ -451,7 +492,7 @@ export default function App() {
       if (Object.keys(sp).length) setSongPrefs(song.id, sp)
       if (Object.keys(gp).length) setPrefs((p) => ({ ...p, play: { ...p.play, ...gp } }))
       const next = { ...settings, ...patch }
-      if (rebuild) player.restart(song, next, patch)
+      if (rebuild) player.change(song, next, patch)
       else player.applyMix(next)
     },
     [song, settings],
@@ -1733,13 +1774,13 @@ export default function App() {
             <label>Consecutive chords<input style={{display:'block',width:'100%',padding:12,border:'1px solid var(--line)',background:'var(--field)',fontSize:18,borderRadius:8,marginBlock:12}} value={progression} onChange={e=>setProgression(e.target.value)} maxLength={96}/></label>
             <div>{['Dm7 G7 Cmaj7','Cm7 F7','ii V I'].map(p=><button type="button" key={p} onClick={()=>setProgression(p)}>{p}</button>)}</div>
             <p className="muted">Separate chords with spaces. Use ii V I to look in every key.</p><button className="btn primary big" type="submit">Search all songs</button></form>}
-          {song && <Suspense fallback={<p>Loading…</p>}>
+          {song && <ToolBoundary key={dialog}><Suspense fallback={<p>Loading…</p>}>
             {dialog==='harmony' && <HarmonyLab song={song} settings={settings} onClose={closeTool} onLoop={(first,last)=>{
               const selected:[number,number]=[first,last];setLoop(selected);closeTool();void player.play(song,{...settings,loop:selected})
             }}/>}
             {dialog==='guitar' && <GuitarTrainer song={song} settings={settings} onClose={closeTool}/>}
             {dialog==='sheets' && <SheetMusic song={song} settings={settings} onPlay={play} onStop={stop} playing={ps.playing} loading={ps.loading}/>}
-          </Suspense>}
+          </Suspense></ToolBoundary>}
         </Sheet>
       )}
       {dialog === 'about' && song && (
@@ -1765,12 +1806,20 @@ export default function App() {
       {dialog === 'import' && (
         <ImportDialog
           onClose={() => setDialog(null)}
-          onImported={(ids, n) => {
+          onImport={(parsed) => {
             setDialog(null)
-            setToast(`Imported ${n} song${n === 1 ? '' : 's'}`)
-            go({ list: 'imported', song: ids[0] ?? null })
+            startImport(parsed, false)
           }}
         />
+      )}
+      {pending && (
+        <Sheet title={pending.items.length === 1 ? 'Add this song?' : 'Add these songs?'} onClose={() => setPending(null)} close="Cancel">
+          <ImportReview
+            items={pending.items}
+            playlist={pending.links.map((l) => l.name).filter(Boolean).join('”, “') || undefined}
+            onImport={(picked) => finishImport(pending, picked)}
+          />
+        </Sheet>
       )}
       {dialog === 'keys' && <KeyboardHelp onClose={() => setDialog(null)} />}
       {dialog === 'settings' && (
@@ -1945,11 +1994,10 @@ function Sheet({ title, onClose, children, close = 'Done', focusBody }: { title:
   )
 }
 
-/** Each link's songs, a link with many as its own playlist (like the iReal app shares them). */
-function importParsed(parsed: ParsedLink[]): { ids: string[]; n: number } {
-  let ids: string[] = []
-  for (const { name, songs } of parsed) ids = ids.concat(importSongs(songs, name || undefined))
-  return { ids, n: ids.length }
+/** links to import (one with a name becomes a playlist, like the iReal app shares them), and all their songs in order */
+interface PendingImport {
+  links: ParsedLink[]
+  items: ReviewItem[]
 }
 
 /** Shown in place of search results when the search box holds a chord chart link. */
@@ -1988,7 +2036,7 @@ function LinkImport({ links, onImport, onClear }: { links: string[]; onImport: (
   )
 }
 
-function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported: (ids: string[], n: number) => void }) {
+function ImportDialog({ onClose, onImport }: { onClose: () => void; onImport: (parsed: ParsedLink[]) => void }) {
   const [text, setText] = useState('')
   const [err, setErr] = useState('')
   const run = (src: string) => {
@@ -1998,9 +2046,9 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
       setErr('No chord chart links found. Paste an irealb:// link, or open an exported .html file.')
       return
     }
-    const { ids, n } = importParsed(parseLinks(links))
-    if (!n) setErr('Those links had no songs in them.')
-    else onImported(ids, n)
+    const parsed = parseLinks(links)
+    if (!parsed.some((p) => p.songs.length)) setErr('Those links had no songs in them.')
+    else onImport(parsed)
   }
   return (
     <Sheet title="Import from iReal" onClose={onClose} close="Cancel">
@@ -2015,6 +2063,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
             accept=".html,.htm,.txt,text/html,text/plain"
             onChange={async (e) => {
               const f = e.target.files?.[0]
+              e.target.value = '' // so the same file can be picked again
               if (f) run(await f.text())
             }}
           />

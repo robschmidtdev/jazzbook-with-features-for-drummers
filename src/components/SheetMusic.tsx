@@ -1,3 +1,4 @@
+import { loadPart } from '../lib/update'
 import { useEffect, useRef, useState } from 'react'
 import { createStore, delMany, get, keys, update } from 'idb-keyval'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
@@ -60,7 +61,7 @@ function Pages({ file, transport }: { file: NonNullable<Attachment['file']>; tra
         if (!closed) view.replaceChildren(image)
         return
       }
-      const pdf = await import('pdfjs-dist/legacy/build/pdf.mjs')
+      const pdf = await loadPart(() => import('pdfjs-dist/legacy/build/pdf.mjs'), 'sheets')
       pdf.GlobalWorkerOptions.workerSrc = workerUrl
       const data = file.data.slice(0)
       if (closed) return

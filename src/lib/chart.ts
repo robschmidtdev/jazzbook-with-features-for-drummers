@@ -142,6 +142,9 @@ function chordStr(c: Chord): string {
   return c.root + c.quality + (c.bass ? '/' + c.bass : '')
 }
 
+/** ">" ends a text in the token string, so arrows and brackets become look-alikes. */
+const safeText = (s: string) => s.replace(/[-=]+>/g, '→').replace(/>/g, '›')
+
 /** Serialize cells back to the token string. */
 export function serializeMusic(cells: Cell[]): string {
   let out = ''
@@ -162,7 +165,7 @@ export function serializeMusic(cells: Cell[]): string {
     if (c.coda) out += 'Q'
     if (c.fermata) out += 'f'
     if (c.end) out += 'U'
-    if (c.text) out += '<' + (c.textY !== undefined ? '*' + String(c.textY).padStart(2, '0') : '') + c.text + '>'
+    if (c.text) out += '<' + (c.textY !== undefined ? '*' + String(c.textY).padStart(2, '0') : '') + safeText(c.text) + '>'
     if (!!c.small !== small) {
       small = !!c.small
       out += small ? 's' : 'l'
