@@ -61,6 +61,9 @@ export interface StyleDef {
   bass: string
   pad: string // '' = off
   brushes?: boolean
+  /** iReal's styles with two feels: this one opens, then the band moves to swing for the later sections or the middle choruses */
+  switches?: 'section' | 'chorus'
+  double?: boolean // the band plays two bars of its own in every written bar
 }
 
 export const STYLES: StyleDef[] = [
@@ -68,12 +71,15 @@ export const STYLES: StyleDef[] = [
   { id: 'Jazz-Medium Up Swing', name: 'Medium Up Swing', group: 'Jazz', family: 'swing', tempo: 160, chords: 'piano', bass: 'bass', pad: '' },
   { id: 'Jazz-Up Tempo Swing', name: 'Up Tempo Swing', group: 'Jazz', family: 'swing', tempo: 240, chords: 'piano', bass: 'bass', pad: '' },
   { id: 'Jazz-Slow Swing', name: 'Slow Swing', group: 'Jazz', family: 'swing', tempo: 80, chords: 'piano', bass: 'bass', pad: '' },
-  { id: 'Jazz-Swing Two/Four', name: 'Swing Two-Feel', group: 'Jazz', family: 'twofeel', tempo: 120, chords: 'piano', bass: 'bass', pad: '' },
+  { id: 'Jazz-Swing Two/Four', name: 'Swing Two/Four', group: 'Jazz', family: 'twofeel', tempo: 120, chords: 'piano', bass: 'bass', pad: '', switches: 'section' },
   { id: 'Jazz-Ballad Swing', name: 'Ballad Swing', group: 'Jazz', family: 'balladSwing', tempo: 60, chords: 'piano', bass: 'bass', pad: '', brushes: true },
+  { id: 'Jazz-Ballad Double Time Feel', name: 'Ballad Double Time Feel', group: 'Jazz', family: 'balladSwing', tempo: 60, chords: 'piano', bass: 'bass', pad: '', brushes: true, switches: 'chorus' },
   { id: 'Jazz-Ballad Even', name: 'Ballad Even', group: 'Jazz', family: 'ballad', tempo: 60, chords: 'piano', bass: 'bass', pad: 'strings', brushes: true },
   { id: 'Jazz-Waltz', name: 'Jazz Waltz', group: 'Jazz', family: 'waltz', tempo: 150, chords: 'piano', bass: 'bass', pad: '' },
   { id: 'Jazz-Bossa Nova', name: 'Bossa Nova', group: 'Jazz', family: 'bossa', tempo: 140, chords: 'guitar', bass: 'bass', pad: '' },
+  { id: 'Jazz-Bossa/Swing', name: 'Bossa/Swing', group: 'Jazz', family: 'bossa', tempo: 140, chords: 'piano', bass: 'bass', pad: '', switches: 'section' },
   { id: 'Jazz-Latin', name: 'Latin Jazz', group: 'Jazz', family: 'latin', tempo: 180, chords: 'piano', bass: 'bass', pad: '' },
+  { id: 'Jazz-Latin/Swing', name: 'Latin/Swing', group: 'Jazz', family: 'latin', tempo: 180, chords: 'piano', bass: 'bass', pad: '', switches: 'section' },
   { id: 'Jazz-Afro 12/8', name: 'Afro 12/8', group: 'Jazz', family: 'afro', tempo: 110, chords: 'piano', bass: 'bass', pad: '' },
   { id: 'Jazz-Even 8ths', name: 'Even 8ths', group: 'Jazz', family: 'even8', tempo: 130, chords: 'piano', bass: 'bass', pad: '' },
   { id: 'Jazz-Funk', name: 'Jazz Funk', group: 'Jazz', family: 'funk', tempo: 100, chords: 'epiano', bass: 'ebass', pad: '' },
@@ -103,6 +109,21 @@ export const STYLES: StyleDef[] = [
 
 const BY_ID = new Map(STYLES.map((s) => [s.id, s]))
 
+const SWING_FEEL = BY_ID.get('Jazz-Medium Up Swing')!
+const DOUBLE_FEEL: StyleDef = { ...SWING_FEEL, brushes: true, double: true }
+
+/**
+ * The feel of one bar, following iReal Pro (irealpro.com/learn/backing-track-styles). Section A takes
+ * the first feel and B, C, D the second, on the first and last chorus only: the choruses between stay
+ * in the second. A chart without section letters never switches. The double-time ballad switches by
+ * chorus instead. An intro, a verse and bars before the first letter open like section A.
+ */
+export function feelAt(style: StyleDef, at: { outer: boolean; section: string; lettered: boolean }): StyleDef {
+  if (style.switches === 'chorus') return at.outer ? style : DOUBLE_FEEL
+  if (style.switches !== 'section' || !at.lettered) return style
+  return at.outer && !/^[B-Z]$/.test(at.section) ? style : SWING_FEEL
+}
+
 /**
  * Pick an accompaniment style from the song's groove or style text. In iReal Pro the groove (the
  * style picked in its player) alone decides the band and the text is only a label, so a groove we
@@ -113,6 +134,9 @@ export function styleFor(groove: string, styleText: string): StyleDef {
   if (groove && BY_ID.has(groove)) return BY_ID.get(groove)!
   const s = (groove || styleText).toLowerCase()
   const id = (() => {
+    if (/latin.*swing|swing.*latin/.test(s)) return 'Jazz-Latin/Swing'
+    if (/bossa.*swing|swing.*bossa/.test(s)) return 'Jazz-Bossa/Swing'
+    if (/double.?time.*ballad|ballad.*double.?time/.test(s)) return 'Jazz-Ballad Double Time Feel'
     if (/waltz/.test(s)) return 'Jazz-Waltz'
     if (/bossa/.test(s)) return 'Jazz-Bossa Nova'
     if (/samba|choro|baião|baiao|forro|xote|marchinha|afoxe|mpb|partido/.test(s)) return 'Latin-Brazil: Samba'
@@ -173,6 +197,7 @@ export interface MeasureInput {
   energy?: number // 0 quiet .. 1 burning; the band builds through the solos and drops back for the heads
   section?: string // section letter in force for this bar
   sectionEnd?: boolean // the next bar starts a new section or chorus: the drummer sets it up
+  setUp?: boolean // a style with two feels reaches a double, repeat or final barline: the drums nearly always fill
   drumSolo?: boolean // trading fours: the drums play alone
   soloBar?: number // which bar of the drummer's four (0-3)
   final?: boolean // last bar before the ending
@@ -185,6 +210,50 @@ export interface MeasureInput {
   /** playable MIDI [lo, hi] bounds of the selected chords instrument, so voicings never octave-fold on playback */
   chordsRange?: [number, number]
   nylon?: boolean
+}
+
+/** the same bar for a band playing double time: two bars at twice the tempo (one for a bar of 2/4) */
+export function doubleTime(m: MeasureInput): MeasureInput[] {
+  const count = m.beats < 3 ? 1 : 2
+  const len = (m.beats * 2) / count
+  const all = m.chords.map((c) => ({ ...c, beat: c.beat * 2, beats: c.beats * 2 }))
+  return Array.from({ length: count }, (_, i) => {
+    const from = i * len
+    const to = from + len
+    const last = i === count - 1
+    const chords = all.filter((c) => c.beat < to - 1e-6 && c.beat + c.beats > from + 1e-6).map((c) => {
+      const beat = Math.max(c.beat, from)
+      return { ...c, beat: beat - from, beats: Math.min(c.beat + c.beats, to) - beat, cell: c.beat < from - 1e-6 ? -1 : c.cell }
+    })
+    const later = all.filter((c) => c.beat > to - 1e-6)
+    const onBar = later.length > 0 && later[0].beat < to + 1e-6
+    const ahead = m.ahead?.map((x, j) => ({ x: x * 2 - from, c: m.aheadClasses?.[j] ?? 'other' })).filter(({ x }) => x > -1e-6)
+    const stop = later.find((c) => c.beat > to + 0.01)
+    return {
+      ...m,
+      beats: len,
+      chords,
+      // a bar that starts by holding this chord leads into this chord
+      next: last ? m.next : onBar ? later[0].chord : chords.at(-1)?.chord ?? null,
+      afterNext: last ? m.afterNext : onBar ? later[1]?.chord ?? m.next : later[0]?.chord ?? m.next,
+      ahead: ahead?.map(({ x }) => x),
+      aheadClasses: m.aheadClasses && ahead?.map(({ c }) => c),
+      nextStop: stop ? stop.beat - from : m.nextStop === undefined ? undefined : m.nextStop * 2 - from,
+      barInPhrase: m.barInPhrase * count + i,
+      cue: undefined,
+      first: m.first && i === 0,
+      lastOfChorus: m.lastOfChorus && last,
+      blockEnd: m.blockEnd && last,
+      sectionEnd: m.sectionEnd && last,
+      setUp: m.setUp && last,
+      final: m.final && last,
+      soloBar: m.soloBar === undefined || count === 1 ? m.soloBar : m.soloBar === 0 && i === 0 ? 0 : m.soloBar === 3 && last ? 3 : 1 + i,
+      long: m.long && {
+        heldIn: i === 0 ? m.long.heldIn : !all.some((c) => Math.abs(c.beat - from) < 1e-6),
+        ringOn: last ? m.long.ringOn * 2 : later.length ? later[0].beat - to : len + m.long.ringOn * 2,
+      },
+    }
+  })
 }
 
 /** intro: the band plays the last bars in; head: the tune (lighter comping); solo: choruses that build; out: the last head */
@@ -1352,25 +1421,21 @@ export function generate(style: StyleDef, input: MeasureInput, tempo: number, ph
           D(b, 'kick', 0.09)
         }
         for (let b = 1; b < B; b += 2) D(s8(b), 'brushTap', 0.24)
-        if (m.final || (m.sectionEnd && rand() < 0.25 + 0.4 * e)) {
+        if (m.final || (m.sectionEnd && rand() < (m.setUp ? SET_UP : 0.25 + 0.4 * e))) {
           D(B - 1, 'brushTap', 0.5)
           D(s8(B - 1), 'snare', 0.24)
         }
-      } else if ((style.family === 'swing' || style.family === 'twofeel') && (m.role === 'intro' || m.role === 'head' || m.role === 'out')) {
-        // the heads: the play-along drummers keep time on closed hi-hat (brushes when it is slow) and save the ride for the solos
-        const slow = tempo < 120
+      } else if (style.family === 'twofeel' || (style.family === 'swing' && (m.role === 'intro' || m.role === 'head' || m.role === 'out'))) {
+        // two-feel, and the heads: closed hi-hat, saving the ride for four. Always sticks: iReal's swing styles never use brushes
         for (let b = 0; b < B; b++) {
-          if (slow) {
-            D(b, 'brush', 0.6)
-            if (b % 2 === 1) D(b, 'brushTap', 0.4)
-          } else D(b, 'hat', b % 2 === 1 ? 0.92 : 0.78) // the hat's kit level is set for pop eighths: these sit about 3 dB under the solos' ride
-          if (b % 2 === 1) D(s8(b), slow ? 'brushTap' : 'hat', slow ? 0.22 : 0.55)
+          D(b, 'hat', b % 2 === 1 ? 0.92 : 0.78) // the hat's kit level is set for pop eighths: these sit about 3 dB under the solos' ride
+          if (b % 2 === 1) D(s8(b), 'hat', 0.55)
           D(b, 'kick', 0.08)
         }
         // a soft cross-stick on 4 now and then
-        for (let b = 3; b < B; b += 4) if (!slow && rand() < 0.35) D(b, 'rim', 0.22 + rand() * 0.08)
+        for (let b = 3; b < B; b += 4) if (rand() < 0.35) D(b, 'rim', 0.22 + rand() * 0.08)
         if (m.role === 'out' && lastRole !== 'out') D(0, 'crash', 0.24 + 0.15 * e)
-        if (m.final || (m.sectionEnd && rand() < 0.2 + 0.3 * e)) swingFill(D, B, tempo, m.final ? 0.85 : e * 0.7)
+        if (m.final || (m.sectionEnd && rand() < (m.setUp ? SET_UP : 0.2 + 0.3 * e))) swingFill(D, B, tempo, m.final ? 0.85 : e * 0.7)
       } else {
         for (let b = 0; b < B; b++) {
           // Real jazz swing leans into beats 2 and 4 with a warm, tucked skip note
@@ -1396,7 +1461,7 @@ export function generate(style: StyleDef, input: MeasureInput, tempo: number, ph
           answered = true
         }
         if (e > 0.72 && rand() < e - 0.58) D(s8(Math.floor(rand() * B)), 'kick', 0.32)
-        if (m.final || (m.sectionEnd && rand() < 0.25 + 0.45 * e)) swingFill(D, B, tempo, m.final ? 0.85 : e)
+        if (m.final || (m.sectionEnd && rand() < (m.setUp ? SET_UP : 0.25 + 0.45 * e))) swingFill(D, B, tempo, m.final ? 0.85 : e)
         if (m.first && (m.barInPhrase === 0 || rand() < 0.22 + 0.35 * e)) {
           D(0, 'crash', 0.24 + 0.22 * e)
           D(0, 'kick', 0.26 + 0.2 * e)
@@ -1661,6 +1726,15 @@ export function generate(style: StyleDef, input: MeasureInput, tempo: number, ph
       break
     }
   }
+  // out of the Latin or bossa section: straight eighths on the snare under the time
+  if (m.setUp && B >= 2 && (style.family === 'latin' || style.family === 'bossa') && rand() < SET_UP) {
+    const hits: [number, Drum][] = pick([
+      [[1.5, 'snare'], [1, 'snare'], [0.5, 'tom']],
+      [[1, 'snare'], [0.75, 'ghost'], [0.5, 'snare']],
+      [[1, 'tom'], [0.5, 'snare']],
+    ])
+    hits.forEach(([back, drum], i) => D(B - back, drum, 0.3 + i * 0.06 + 0.1 * e))
+  }
   if (m.long) longNotes(m, notes, 'chords', (c) => richVoicing(c, m.rich), 0.5)
   if (m.pad && m.long) longNotes(m, notes, 'pad', (c) => voiceChord(c, null).map((n) => n + 12), 0.35)
   else if (m.pad) padTrack(m, notes)
@@ -1687,6 +1761,8 @@ export function generate(style: StyleDef, input: MeasureInput, tempo: number, ph
 type Hitter = (t: number, drum: Drum, v: number) => void
 const SWUNG = new Set<Family>(['swing', 'twofeel', 'ballad', 'balladSwing', 'waltz', 'shuffle', 'afro', 'gypsy'])
 const BACKBEAT = new Set<Family>(['rock', 'even8', 'funk', 'soul', 'disco', 'shuffle', 'country', 'popBallad'])
+// iReal's drummer fills into a double barline most times, not every time
+const SET_UP = 0.8
 const FILL_OVER = new Set<Drum>(['hat', 'hatOpen', 'ride', 'snare', 'ghost', 'rim', 'brushTap'])
 
 /** a jazz drummer's set-up into the next section: triplets on the snare and tom, or a kick-and-snare "and of 4" */
@@ -1766,6 +1842,12 @@ export function ending(style: StyleDef, c: Chord, beats: number, pad: boolean, l
 
 function out(notes: NoteEvent[], t: number, d: number, v: number[], vel: number) {
   notes.push({ t, d, notes: v, v: hum(vel), track: 'chords' })
+}
+
+/** the band changes feel: the next bar starts its lines afresh */
+export function changeFeel() {
+  bassPlan = null
+  resetSwingPhrase()
 }
 
 export function resetGenerators(n = 1) {

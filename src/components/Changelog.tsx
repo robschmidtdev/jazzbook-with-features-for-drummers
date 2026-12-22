@@ -1,5 +1,11 @@
 const releases = [
   {
+    date: '2026-12-22',
+    changes: [
+      ['Styles that change feel', 'Latin/Swing, Bossa/Swing and Swing Two/Four play section A in one feel and swing through B, C and D, then swing all the way behind the solos. Ballad Double Time Feel doubles up between the first and last chorus.'],
+    ],
+  },
+  {
     date: '2026-12-14',
     changes: [
       ['Share a setlist', 'Open a playlist and tap Share. Your bandmates can open the set in order without an account. Choose Perform for a full-screen chart that follows the band.'],

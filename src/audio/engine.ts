@@ -8,7 +8,7 @@ import type { Song } from '../lib/ireal'
 import { clickDrum, playDrum, type ClickSound, type Drum } from './drums'
 import { firstTake, sampleId, takes, variants } from './acoustic'
 import { KIT, kitId } from './kit'
-import { ending, generate, primeHarmony, resetGenerators, styleFor, STYLES, swingRatio, type MeasureInput, type Role, type StyleDef, type Track } from './styles'
+import { changeFeel, doubleTime, ending, feelAt, generate, primeHarmony, resetGenerators, styleFor, STYLES, swingRatio, type MeasureInput, type Role, type StyleDef, type Track } from './styles'
 import { streamSounds, type SoundJob } from './stream'
 import { swingPianist } from './swingPiano'
 
@@ -220,8 +220,14 @@ export function buildPerformance(song: Song, s: PlaySettings, startAt = 0, first
   // the section letter in force at each written bar
   const sectionAt: string[] = []
   for (let i = 0, cur = ''; i < measures.length; i++) sectionAt.push((cur = measures[i].section ?? cur))
+  const lettered = sectionAt.some((x) => /^[A-Z]$/.test(x))
   // a tune with no sections marked still breathes in eight-bar phrases
   const sectioned = measures.some((m, i) => i > 0 && m.section)
+
+  // which bars take the first feel's sections: a loop follows its letters on every pass
+  const outer = (c: number) => c === 0 || (s.loop ? style.switches === 'section' : c === total - 1)
+  const feelOf = (x: Slot) => feelAt(style, { outer: outer(x.chorus), section: sectionAt[x.measure], lettered })
+  let feel = slots[0] ? feelOf(slots[0]) : style
 
   const events: Ev[] = []
   const visuals: Visual[] = []
@@ -267,7 +273,7 @@ export function buildPerformance(song: Song, s: PlaySettings, startAt = 0, first
       const instrument = inst(n.track)
       if (!instrument) continue
       // a chord is rolled gently from the bottom up (warmer spread on held ballad piano chords, guitar strums), and its top voice sings
-      const fingerstyle = instrument === 'guitar' && (style.family === 'bossa' || style.family === 'samba')
+      const fingerstyle = instrument === 'guitar' && (feel.family === 'bossa' || feel.family === 'samba')
       const baseRoll = fingerstyle ? 0.002 : n.track === 'chords' ? ROLL[instrument] ?? 0 : 0
       const roll = n.roll ?? (n.track === 'chords' && instrument === 'piano' && spb >= 0.63 && n.d >= 0.75 ? 0.009 : baseRoll)
       const sorted = [...n.notes].sort((x, y) => x - y)
@@ -288,7 +294,12 @@ export function buildPerformance(song: Song, s: PlaySettings, startAt = 0, first
   }
   // Keep the pianist's choices independent of drum fills and walking lines.
   let pianoSeed = (song.title.length * 7919 + 13 + firstPass * 7907) % 2147483646 + 1
-  const playPhrase = swingPianist(style, () => (pianoSeed = pianoSeed * 48271 % 2147483647) / 2147483647)
+  const pianists = new Map<StyleDef, ReturnType<typeof swingPianist>>()
+  const pianist = () => {
+    let p = pianists.get(feel)
+    if (!p) pianists.set(feel, (p = swingPianist(feel, () => (pianoSeed = pianoSeed * 48271 % 2147483647) / 2147483647)))
+    return p
+  }
   // Use one pianist throughout a tune. In mixed meter the existing player
   // carries its pickups and held notes across the meter changes.
   const player = inst('chords')
@@ -296,14 +307,15 @@ export function buildPerformance(song: Song, s: PlaySettings, startAt = 0, first
   const accents = arrange && s.barLength === 1 && s.comping !== 'long' && ['piano', 'epiano', 'guitar'].includes(player)
     ? melodyCues(song) : null
   const waltz = style.family === 'waltz'
-  const phrasePiano = (keys === 'piano' || (style.family === 'bossa' && keys === 'epiano'))
-    && measures.every(m => waltz ? m.beats === 3 && m.time === '34' : m.beats === 4 && m.time === '44')
+  const inFour = measures.every(m => waltz ? m.beats === 3 && m.time === '34' : m.beats === 4 && m.time === '44')
+  // double time makes two bars of four from one, and one from a half-length bar
+  const inDoubleFour = inFour || (s.barLength === 0.5 && measures.every(m => m.beats === 2 && m.time === '44'))
   const phrase: MeasureInput[] = []
   let lastPiano: number[] | undefined
   let phraseStart = 0, phraseTempo = 0
   const flushPiano = () => {
     if (!phrase.length) return
-    const notes = playPhrase(phrase, phraseTempo, swingRatio(phraseTempo), lastPiano)
+    const notes = pianist()(phrase, phraseTempo, swingRatio(phraseTempo), lastPiano)
     lastPiano = notes.at(-1)?.notes ?? lastPiano
     emit(notes, [], phraseStart, 60 / phraseTempo)
     phrase.length = 0
@@ -321,6 +333,14 @@ export function buildPerformance(song: Song, s: PlaySettings, startAt = 0, first
     const { measure: mi, chorus, k } = slot
     const nextSlot = slots[i + 1]
     const m = measures[mi]
+    const slotFeel = feelOf(slot)
+    if (slotFeel !== feel) {
+      flushPiano()
+      changeFeel()
+      feel = slotFeel
+    }
+    const swung = style.switches === 'section' && feel !== style
+    const phrasePiano = (feel.double ? inDoubleFour : inFour) && (keys === 'piano' || (feel.family === 'bossa' && keys === 'epiano'))
     const tempo = tempoAt(chorus)
     const spb = 60 / tempo
     const transpose = s.transpose + practiceShift(s.practiceTranspose, chorus)
@@ -422,49 +442,54 @@ export function buildPerformance(song: Song, s: PlaySettings, startAt = 0, first
     }
     const chInst = INSTRUMENTS[inst('chords')]
     const chordsRange: [number, number] | undefined = chInst ? [Math.max(40, chInst.lo), Math.min(85, chInst.hi + 1)] : undefined
-    const gen = generate(
-      style,
-      {
-        ahead,
-        aheadClasses,
-        nextStop,
-        chordsRange,
-        nylon: chInst === INSTRUMENTS.guitar,
-        chords: effective,
-        beats: m.beats,
-        next,
-        afterNext,
-        barInPhrase: pos,
-        cue: !slot.intro && (role === 'head' || role === 'out' || total === 1) ? accents?.get(mi) : undefined,
-        first: phrased ? !!m.section || i === 0 || group(slots[i - 1]) !== group(slot) : k === startAt && firstPass === 0,
-        lastOfChorus: phrased && newGroup,
-        rich: s.rich,
-        density: s.comping === 'sparse' ? -1 : s.comping === 'busy' ? 1 : 0,
-        long: long ? { heldIn, ringOn } : undefined,
-        twoFeel: s.twoFeel && arrange,
-        pad: !!inst('pad'),
-        bass: !!inst('bass'),
-        blockEnd: ((!!s.loop || forever) && !nextSlot) || final || (nextTrade && !trade),
-        role,
-        energy: slot.intro ? 0.3 : energyOf(chorus, pos),
-        section: sectionAt[mi],
-        sectionEnd: phrased && (newGroup || (!!nextSlot && !!measures[nextSlot.measure].section) || (!sectioned && pos % 8 === 7)),
-        drumSolo: trade,
-        // a four cut short by the last head still ends on the drummer's fill
-        soloBar: trade ? (nextTrade ? tradeBar(chorus, pos) - 4 : 3) : undefined,
-        final,
-      },
-      tempo,
-      phrasePiano,
-    )
-    if (!gen.piano || gen.piano.first || tempo !== phraseTempo || phrase.length === 4) flushPiano()
-    if (gen.piano) {
-      if (!phrase.length) { phraseStart = time; phraseTempo = tempo }
-      phrase.push(gen.piano)
+    // iReal's drummer fills into every double, repeat and final barline, and into no single one
+    const setUp = !!style.switches && phrased && (newGroup || (!!m.close && m.close !== '|'))
+    const input: MeasureInput = {
+      ahead,
+      aheadClasses,
+      nextStop,
+      chordsRange,
+      nylon: chInst === INSTRUMENTS.guitar,
+      chords: effective,
+      beats: m.beats,
+      next,
+      afterNext,
+      barInPhrase: pos,
+      cue: !slot.intro && (role === 'head' || role === 'out' || total === 1) ? accents?.get(mi) : undefined,
+      first: phrased ? !!m.section || i === 0 || group(slots[i - 1]) !== group(slot) : k === startAt && firstPass === 0,
+      lastOfChorus: phrased && newGroup,
+      rich: s.rich,
+      density: s.comping === 'sparse' ? -1 : s.comping === 'busy' ? 1 : 0,
+      long: long ? { heldIn, ringOn } : undefined,
+      twoFeel: s.twoFeel && arrange && !style.switches,
+      pad: !!inst('pad'),
+      bass: !!inst('bass'),
+      blockEnd: ((!!s.loop || forever) && !nextSlot) || final || (nextTrade && !trade),
+      // the second feel is the one behind the solos, also under the head
+      role: swung ? 'solo' : role,
+      energy: slot.intro ? 0.3 : swung ? Math.max(0.55, energyOf(chorus, pos)) : energyOf(chorus, pos), // no drop in level when the feel turns to swing
+      section: sectionAt[mi],
+      setUp,
+      sectionEnd: style.switches ? setUp : phrased && (newGroup || (!!nextSlot && !!measures[nextSlot.measure].section) || (!sectioned && pos % 8 === 7)),
+      drumSolo: trade,
+      // a four cut short by the last head still ends on the drummer's fill
+      soloBar: trade ? (nextTrade ? tradeBar(chorus, pos) - 4 : 3) : undefined,
+      final,
     }
+    const parts = feel.double ? doubleTime(input) : [input]
+    const bandTempo = feel.double ? tempo * 2 : tempo
+    parts.forEach((part, p) => {
+      const at = time + p * part.beats * (60 / bandTempo)
+      const gen = generate(feel, part, bandTempo, phrasePiano)
+      if (!gen.piano || gen.piano.first || bandTempo !== phraseTempo || phrase.length === 4) flushPiano()
+      if (gen.piano) {
+        if (!phrase.length) { phraseStart = at; phraseTempo = bandTempo }
+        phrase.push(gen.piano)
+      }
+      if (nextTrade && !trade && p === parts.length - 1) for (const n of gen.notes) n.d = Math.max(0.1, Math.min(n.d, part.beats - n.t - 0.05))
+      emit(gen.notes, gen.drums, at, 60 / bandTempo)
+    })
     heldIn = ringOn > 0
-    if (nextTrade && !trade) for (const n of gen.notes) n.d = Math.max(0.1, Math.min(n.d, m.beats - n.t - 0.05))
-    emit(gen.notes, gen.drums, time, spb)
     if (s.metronome && s.clickBackbeat) {
       // the backbeat: 2 and 4, or in 6/8, 9/8 and 12/8 the second and fourth dotted-quarter pulse
       // counted again in each written bar (a double-length bar holds two)
@@ -490,7 +515,7 @@ export function buildPerformance(song: Song, s: PlaySettings, startAt = 0, first
   flushPiano()
   let end = time
   if (finalChord) {
-    const fin = ending(style, finalChord, finalBeats, !!inst('pad'), lastPiano)
+    const fin = ending(feel, finalChord, finalBeats, !!inst('pad'), lastPiano)
     emit(fin.notes, fin.drums, time, finalSpb)
     end = time + Math.max(3, finalBeats) * finalSpb
   }

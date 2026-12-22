@@ -249,6 +249,8 @@ export function PlayerPanel(props: PlayerProps) {
   const { song, settings, onChange } = props
   const style = resolveStyle(song, settings)
   const songStyle = styleFor(song.groove, song.style)
+  // in iReal too, these styles find their second feel by the section letters
+  const unmarked = style.switches === 'section' && !/\*[A-Z]/.test(song.music)
   const [exporting, setExporting] = useState('')
   const groups = [...new Set(STYLES.map((s) => s.group))]
   const instFor = (t: Track) => {
@@ -263,7 +265,7 @@ export function PlayerPanel(props: PlayerProps) {
     <div className="player">
       <Transport {...props} />
       <Group title="Band">
-        <Row label="Style" sub={settings.style ? undefined : 'song default'} stack>
+        <Row label="Style" sub={unmarked ? 'mark sections A and B in the chart to switch feel' : settings.style ? undefined : 'song default'} stack>
           <select
             className="popup"
             aria-label="Style"
@@ -388,7 +390,7 @@ export function PlayerPanel(props: PlayerProps) {
           <Check checked={settings.trade4} disabled={!settings.arrange} onChange={(v) => onChange({ trade4: v }, true)} title="Four bars you, four bars drums, in every solo chorus between the first and last head (3 or more choruses)">
             Trade fours with drums
           </Check>
-          <Check checked={settings.twoFeel} disabled={!settings.arrange} onChange={(v) => onChange({ twoFeel: v }, true)} title="In swing, the bass plays half notes through the head and walks from the solos">
+          <Check checked={settings.twoFeel} disabled={!settings.arrange || !!style.switches} onChange={(v) => onChange({ twoFeel: v }, true)} title="In swing, the bass plays half notes through the head and walks from the solos">
             Head in two
           </Check>
         </div>
