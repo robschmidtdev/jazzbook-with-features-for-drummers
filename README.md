@@ -75,6 +75,7 @@ The Vite dev server also serves the functions in [api/](api/). To test sign-in, 
 - `bun scripts/build-data.ts --playlists` refreshes [exercises](src/data/exercises.ts), [playlists](src/data/playlists.ts) and [community charts](data/community-charts.json) in [the bundled library](public/data/library.json). Each community chart links to its source on the iReal Pro forums.
 - `bun scripts/build-data.ts main-playlists.html` rebuilds the full library from a saved HTML page containing the community’s `irealb://` playlist links.
 - `bun scripts/build-samples.ts` downloads and encodes missing instrument samples. It requires FFmpeg and unzip.
+- `TRANSCRIPTIONS=<folder> bun scripts/learn/build.ts` relearns comp-v3’s voicings, comping rhythms, walking lines and swing feel from transcriptions into [learned.ts](src/audio/v3/learned.ts). `bun scripts/learn/check.ts` compares the band with the recordings.
 
 ## Credits
 

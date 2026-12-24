@@ -1,8 +1,9 @@
-// Two bands behind one front: the app only talks to this file, and the listener picks who plays.
+// Three bands behind one front: the app only talks to this file, and the listener picks who plays.
 import type { Song } from '../lib/ireal'
 import * as v1 from './engineV1'
 import type { PlaySettings } from './engineV1'
 import * as v2 from './v2/engine'
+import * as v3 from './v3/engine'
 
 export {
   barPosition, countInClick, DEFAULT_SETTINGS, effectiveTempo, formOrder, INSTRUMENTS, makeLoop, MAX_PRACTICE_TEMPO, MIN_PRACTICE_TEMPO,
@@ -10,14 +11,14 @@ export {
 } from './engineV1'
 export type { Performance, PlayerListener, PlaySettings, SampleLoop, Visual } from './engineV1'
 
-export const COMPS = ['comp-v1', 'comp-v2'] as const
+export const COMPS = ['comp-v1', 'comp-v2', 'comp-v3'] as const
 export type Comp = (typeof COMPS)[number]
 const KEY = 'jazzbook-comp'
 const known = (x: unknown): x is Comp => COMPS.includes(x as Comp)
 
 function firstComp(): Comp {
   try {
-    // a link can ask for one: ?comp=comp-v2
+    // a link can ask for one: ?comp=comp-v3
     const url = new URL(location.href)
     const asked = url.searchParams.get('comp')
     if (known(asked)) {
@@ -36,7 +37,7 @@ function firstComp(): Comp {
 
 let comp = firstComp()
 type Engine = typeof v1
-const engines: Record<Comp, Engine> = { 'comp-v1': v1, 'comp-v2': v2 as unknown as Engine }
+const engines: Record<Comp, Engine> = { 'comp-v1': v1, 'comp-v2': v2 as unknown as Engine, 'comp-v3': v3 as unknown as Engine }
 const engine = () => engines[comp]
 
 export const currentComp = () => comp
@@ -45,13 +46,12 @@ export const buildPerformance: Engine['buildPerformance'] = (...a) => engine().b
 export const renderWav: Engine['renderWav'] = (...a) => engine().renderWav(...a)
 export const renderMidi: Engine['renderMidi'] = (...a) => engine().renderMidi(...a)
 export const practiceShift: Engine['practiceShift'] = (...a) => engine().practiceShift(...a)
-export const fetchingSounds = () => v1.fetchingSounds() || v2.fetchingSounds()
+export const fetchingSounds = () => Object.values(engines).some((e) => e.fetchingSounds())
 export function newKeySeed(seed = Math.floor(Math.random() * 2 ** 31)) {
-  v1.newKeySeed(seed)
-  v2.newKeySeed(seed)
+  for (const e of Object.values(engines)) e.newKeySeed(seed)
 }
 
-/** whoever is playing; listeners hear from both, so they never have to know */
+/** whoever is playing; listeners hear from all of them, so they never have to know */
 export const player = new Proxy(v1.player, {
   get(_, key) {
     if (key === 'subscribe' || key === 'onError')
@@ -69,7 +69,7 @@ export const player = new Proxy(v1.player, {
   },
 })
 
-/** hands the tune over to the other band, from the start of the bar being played */
+/** hands the tune over to another band, from the start of the bar being played */
 export function setComp(next: Comp) {
   if (next === comp) return
   const p = engine().player

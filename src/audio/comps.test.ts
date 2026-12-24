@@ -1,20 +1,22 @@
 import { expect, test } from 'bun:test'
 import type { Song } from '../lib/ireal'
-import { buildPerformance, currentComp, DEFAULT_SETTINGS, player, setComp } from './engine'
+import { buildPerformance, COMPS, currentComp, DEFAULT_SETTINGS, player, setComp } from './engine'
 import * as v1 from './engineV1'
 import * as v2 from './v2/engine'
+import * as v3 from './v3/engine'
 
 const song: Song = { id: 't', title: 'T', composer: '', style: '', key: 'C', transpose: 0, music: '[*AT44C^7   |A-7   |D-7   |G7   Z', groove: '', bpm: 0, repeats: 0 }
 const settings = { ...DEFAULT_SETTINGS, repeats: 2 }
 
 test('the select changes who plays', () => {
   expect(currentComp()).toBe('comp-v1')
-  const first = buildPerformance(song, settings).events
-  setComp('comp-v2')
-  const second = buildPerformance(song, settings).events
+  const heard = COMPS.map((c) => {
+    setComp(c)
+    return buildPerformance(song, settings).events.map((e) => e.time)
+  })
   setComp('comp-v1')
-  expect(second.length).toBeGreaterThan(0)
-  expect(second.map((e) => e.time)).not.toEqual(first.map((e) => e.time))
+  expect(heard.every((times) => times.length > 0)).toBe(true)
+  expect(new Set(heard.map(String)).size).toBe(COMPS.length)
 })
 
 test('switching while playing hands over at the same bar', () => {
@@ -32,14 +34,16 @@ test('switching while playing hands over at the same bar', () => {
   setComp('comp-v1')
 })
 
-test('listeners hear both bands', () => {
+test('listeners hear every band', () => {
   let heard = 0
   const off = player.subscribe(() => void heard++)
   const emit = (p: object) => (p as { emit(): void }).emit()
   emit(v1.player)
   emit(v2.player)
+  emit(v3.player)
   off()
   emit(v1.player)
   emit(v2.player)
-  expect(heard).toBe(2)
+  emit(v3.player)
+  expect(heard).toBe(3)
 })

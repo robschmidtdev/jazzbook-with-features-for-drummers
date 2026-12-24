@@ -35,6 +35,8 @@ export interface Mix {
 }
 
 const OUT = 0.2
+/** the count-in and the metronome, as loud as comp-v1's */
+const CLICKS = 4.9
 
 interface Voice { stop: (at: number) => void; end: number }
 
@@ -92,7 +94,8 @@ export class Rack {
     glue.connect(this.main)
     this.main.connect(ceiling)
     ceiling.connect(this.out)
-    this.clicks.connect(this.main)
+    // past the ceiling, which would flatten them
+    this.clicks.connect(this.out)
     // the room
     const send = gain()
     const cut = filter('highpass', 220)
@@ -139,8 +142,9 @@ export class Rack {
     // sliders in equal steps of loudness, more or less
     for (const t of ['chords', 'pad', 'bass', 'drums'] as Track[]) set(this.strips[t].gain, Math.pow(Math.max(0, m.volumes[t]), 1.4) * 1.5 * (t === 'drums' ? db(DRUMS) : 1))
     set(this.wet.gain, m.reverb * 0.7)
-    set(this.main.gain, Math.pow(Math.max(0, m.master), 1.4) * 1.55)
-    set(this.clicks.gain, Math.pow(Math.max(0, m.countInVolume), 1.4) * 1.3)
+    const main = Math.pow(Math.max(0, m.master), 1.4) * 1.55
+    set(this.main.gain, main)
+    set(this.clicks.gain, main * Math.pow(Math.max(0, m.countInVolume), 1.4) * CLICKS)
   }
 
   /** makes the brush sounds ahead of time: it takes a moment, and the first beat is no place for it */
