@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { Song } from '../lib/ireal'
 import { mergePrefs } from '../state/store'
-import { barPosition, buildPerformance, effectiveTempo, formOrder, Player, DEFAULT_SETTINGS, MAX_PRACTICE_TEMPO, MIN_PRACTICE_TEMPO, practiceTempoAt, practiceTempoRamp, type PlaySettings, type Visual } from './engine'
+import { barPosition, buildPerformance, effectiveTempo, formOrder, Player, DEFAULT_SETTINGS, MAX_PRACTICE_TEMPO, MIN_PRACTICE_TEMPO, practiceTempoAt, practiceTempoRamp, type PlaySettings, type Visual } from './engineV1'
 
 const lib = (await Bun.file(new URL('../../public/data/library.json', import.meta.url)).json()) as {
   songs: [string, string, string, string, number, string, string, number, number, string][]
