@@ -152,6 +152,8 @@ export function playDrums(t: Timeline, piano: Hit[], bass: BassNote[], brushes: 
   // 1 at the middle; the busiest kits a touch lighter, so they stay behind the band too
   const quiet = (b: Bar) => (0.76 + 0.5 * b.energy) * (b.groove === 'disco' || b.groove === 'samba' ? 0.86 : b.groove === 'funk' ? 0.92 : b.groove === 'swing' || b.groove === 'two' || b.groove === 'waltz' ? 1.04 : 1)
   let turn = 0
+  // the section's own answers to "does the kick go along here?", one for each step of two bars
+  let along: number[] = []
 
   for (let ui = 0; ui < t.units.length; ui++) {
     const u = t.units[ui]
@@ -254,6 +256,7 @@ export function playDrums(t: Timeline, piano: Hit[], bass: BassNote[], brushes: 
       beatFor = g
       count = 0
       turn = Math.floor(r() * 3)
+      along = Array.from({ length: 32 }, () => r())
     }
     const w = beat.grid
     const steps = u.n * w
@@ -268,7 +271,7 @@ export function playDrums(t: Timeline, piano: Hit[], bass: BassNote[], brushes: 
         const played = locked && drum === 'kick' ? low.get(at(u.p + x)) : undefined
         if (c === '.') {
           // the bass has a note here: go with the stronger ones
-          if (played !== undefined && played > 0.56 && x % 2 !== 1 && x < fillAt && (x % 1 === 0 || r() < 0.55)) hit(x, 'kick', 0.36, w === 3)
+          if (played !== undefined && played > 0.56 && x % 2 !== 1 && x < fillAt && (x % 1 === 0 || along[(from + i) % 32] < 0.55)) hit(x, 'kick', 0.36, w === 3)
           continue
         }
         if (x >= fillAt && drum !== 'kick' && drum !== 'hatFoot' && drum !== 'shaker') continue
@@ -276,7 +279,7 @@ export function playDrums(t: Timeline, piano: Hit[], bass: BassNote[], brushes: 
         // small changes: a weak stroke left out, a ghost note not always there
         if (v <= 0.3 && drum !== 'shaker' && drum !== 'hat' && r() < 0.18) continue
         // on its own between the bass notes, the kick only blurs them
-        if (locked && drum === 'kick' && played === undefined && x > 0 && r() < 0.6) continue
+        if (locked && drum === 'kick' && played === undefined && x > 0 && along[(from + i) % 32] < 0.6) continue
         if (extra && turn === 0 && drum === 'hat' && x === u.n - 0.5) {
           hit(x, 'hatOpen', v * 0.8)
           continue

@@ -210,7 +210,7 @@ const LOUD: Record<string, number> = {
   'Pop-Shuffle': -1,
   'Pop-Soul': -1.5,
   'Pop-RnB': -2,
-  'Pop-Funk': 0.5,
+  'Pop-Funk': -0.5,
   'Pop-Smooth': -1.5,
   'Pop-Disco': 0.5,
   'Pop-Reggae': 0.5,
