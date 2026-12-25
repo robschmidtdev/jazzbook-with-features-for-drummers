@@ -179,12 +179,48 @@ export function mixer(ctx: BaseAudioContext, s: PlaySettings, level = LEVEL, sty
   return { in: inputs, out, stems, set }
 }
 
-/** dB per style that bring the quiet ones up and the loud ones down to a medium swing (scripts in the lab measured them) */
-const LOUD: Record<string, number> = {}
+/** dB per style that bring the quiet ones up and the loud ones down to a medium swing (measured on renders of one tune in every style) */
+const LOUD: Record<string, number> = {
+  'Jazz-Medium Swing': 0.5,
+  'Jazz-Medium Up Swing': -0.5,
+  'Jazz-Up Tempo Swing': -1,
+  'Jazz-Slow Swing': 1.5,
+  'Jazz-Swing Two/Four': 1,
+  'Jazz-Ballad Swing': 4.5,
+  'Jazz-Ballad Double Time Feel': 3.5,
+  'Jazz-Ballad Even': 3.5,
+  'Jazz-Waltz': -0.5,
+  'Jazz-Bossa Nova': -1,
+  'Jazz-Bossa/Swing': -0.5,
+  'Jazz-Latin': -1,
+  'Jazz-Latin/Swing': -1.5,
+  'Jazz-Afro 12/8': -0.5,
+  'Jazz-Even 8ths': 0.5,
+  'Jazz-Funk': -0.5,
+  'Jazz-Gypsy Jazz': -1.5,
+  'Latin-Brazil: Samba': -1,
+  'Latin-Brazil: Bossa Acoustic': -1,
+  'Latin-Brazil: Bossa Electric': -2,
+  'Latin-Cuba: Son Montuno 2–3': 1,
+  'Latin-Cuba: Bolero': 1.5,
+  'Latin-Cuba: Cha Cha Cha': 1,
+  'Latin-Argentina: Tango': -0.5,
+  'Pop-Rock': -1,
+  'Pop-Rock 12/8': -0.5,
+  'Pop-Shuffle': -1,
+  'Pop-Soul': -1.5,
+  'Pop-RnB': -2,
+  'Pop-Funk': -1,
+  'Pop-Smooth': -1.5,
+  'Pop-Disco': 0.5,
+  'Pop-Reggae': 0.5,
+  'Pop-Country': -1,
+  'Pop-Ballad': -0.5,
+}
 
 // ---------- notes ----------
 /** loudness of each recorded set at the same velocity, brought into line */
-const TRIM: Record<string, number> = { piano: 0.62, epiano: 0.62, nylon: 0.62, steel: 0.55, archtop: 0.6 }
+const TRIM: Record<string, number> = { piano: 0.67, epiano: 0.88, nylon: 0.62, steel: 0.55, archtop: 0.6 }
 
 /**
  * How a note ends. Dampers do not stop a piano string at once: some 15 dB go in the first tenth of a
@@ -207,13 +243,13 @@ export function trigger(ctx: BaseAudioContext, m: Mixer, e: Ev & Touch, at: numb
     const g = ctx.createGain()
     src.connect(g).connect(m.in.drums)
     if (e.drum === 'brushTap') {
-      g.gain.value = 1.5 * e.vel ** 1.4
+      g.gain.value = 1.2 * e.vel ** 1.4
       src.start(at)
       return
     }
     // a sweep: it leans into the beat and thins out as the hand comes round, under the next one
     const len = e.sweep ?? 0.5
-    const peak = 1.5 * e.vel ** 1.4
+    const peak = 0.72 * e.vel ** 1.4
     const from = Math.max(at - 0.06, ctx.currentTime)
     g.gain.setValueAtTime(0.0001, from)
     g.gain.linearRampToValueAtTime(peak, at + len * 0.16)
@@ -239,8 +275,8 @@ export function trigger(ctx: BaseAudioContext, m: Mixer, e: Ev & Touch, at: numb
     // one note at a time on a string
     const on = (voices.strings ??= new Map())
     const string = e.string ?? stringFor(e.midi)
-    const old = on.get(string)
-    if (old) old.gain.gain.setTargetAtTime(0, Math.max(at - 0.004, old.time + 0.01), 0.006)
+    // the hand that deadens a scratch lies across all of them
+    for (const [k, old] of on) if (k === string || e.scratch) old.gain.gain.setTargetAtTime(0, Math.max(at - 0.004, old.time + 0.01), 0.006)
     on.set(string, { gain: g, time: at })
   }
   const { fast, rest, slow } = letGo(e)

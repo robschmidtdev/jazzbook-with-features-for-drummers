@@ -388,7 +388,12 @@ export function rhythm(t: Timeline, s: PlaySettings, r: Rand, guitar: boolean, c
     const b = units[ui].bar
     if (b.trade) return
     if (s.comping === 'long') return void hits.push({ p: c.p, len: 64, vel: soft(b), kind: 'chord', bar: b, span: i, push: false })
-    if (c.len < 0.9 || r() > chance) return
+    // a rest is part of comping, a silence is not: nobody waits much over a bar and a half, or five seconds
+    let [before, behind] = [-Infinity, Infinity]
+    for (const x of taken) if (x < c.p) before = Math.max(before, x)
+    else behind = Math.min(behind, x)
+    const long = Math.min(behind, c.p + 8) - Math.max(before, c.p - 8) > Math.min(7, bpmOf(b) / 12)
+    if (c.len < 0.9 || (!long && r() > chance)) return
     const family = guitar && b.groove === 'bossa' ? undefined : FAMILY[b.groove]?.(bpmOf(b))
     const table = family ? ARRIVE[units[ui].n === 3 ? 'waltz' : family === 'waltz' ? 'mediumup' : family] : null
     const spots = table ? table.slice(0, 9).map((w, k) => ({ w: k === 1 ? w * 0.45 : w, p: c.p + (k - 1) / 2 })).filter((x) => x.w > 0 && x.p >= 0.5 && x.p < c.p + c.len - 0.4 && free(x.p)) : []
@@ -423,7 +428,7 @@ const RANGES: Record<string, HandRange> = {
   organ: { lo: 50, hi: 77, low: 55, top: 68, max: 4 },
   vibes: { lo: 53, hi: 81, low: 57, top: 70, max: 4 },
   strings: { lo: 50, hi: 81, low: 55, top: 70, max: 4 },
-  guitar: { lo: 45, hi: 76, low: 52, top: 67, max: 4 },
+  guitar: { lo: 45, hi: 74, low: 52, top: 66, max: 4 },
   // full chords low on the neck: the pump of a swing guitarist
   pump: { lo: 40, hi: 67, low: 45, top: 61, max: 4 },
 }
@@ -583,10 +588,11 @@ export function playChords(hits: Hit[], spans: Span[], voicings: number[][], ins
       thumb = first ? 1 : thumb + 1
       let m = 40 + ((pc - 4 + 12) % 12)
       if (strummed) {
-        // on the low strings of the shape, or beside it
-        const low = notes.slice(0, 3).findIndex((x) => x % 12 === pc)
-        if (low >= 0) m = notes[low]
-        return add(m, v, 0, len, { string: low >= 0 ? on![low] : stringFor(m, 3), stroke: 1 })
+        // the shape's own bass note, and the fifth beside it on the low strings
+        const home = notes.find((x) => x % 12 === c.bass) ?? m
+        const up = home + ((pc - home + 1200) % 12)
+        m = up === home ? home : up > 52 && up - 12 >= 40 ? up - 12 : up
+        return add(m, v, 0, len, { string: m === notes[0] ? on![0] : stringFor(m, 3), stroke: 1 })
       }
       if (m >= notes[0]) m -= 12
       if (m >= 40) add(m, v, 0, len, on ? { string: stringFor(m, Math.max(1, on[0])), stroke: 1 } : {})

@@ -150,7 +150,7 @@ export function playDrums(t: Timeline, piano: Hit[], bass: BassNote[], brushes: 
   const lightTwo = r() < 0.5
   const loopBars = t.loop ? new Set(t.bars.map((b) => b.measure)).size : 0
   // 1 at the middle; the busiest kits a touch lighter, so they stay behind the band too
-  const quiet = (b: Bar) => (0.76 + 0.5 * b.energy) * (b.groove === 'disco' || b.groove === 'samba' ? 0.86 : b.groove === 'funk' ? 0.92 : b.groove === 'swing' || b.groove === 'two' || b.groove === 'waltz' ? 1.08 : 1)
+  const quiet = (b: Bar) => (0.76 + 0.5 * b.energy) * (b.groove === 'disco' || b.groove === 'samba' ? 0.86 : b.groove === 'funk' ? 0.92 : b.groove === 'swing' || b.groove === 'two' || b.groove === 'waltz' ? 1.04 : 1)
   let turn = 0
 
   for (let ui = 0; ui < t.units.length; ui++) {

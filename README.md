@@ -75,15 +75,22 @@ The Vite dev server also serves the functions in [api/](api/). To test sign-in, 
 - `bun scripts/build-data.ts --playlists` refreshes [exercises](src/data/exercises.ts), [playlists](src/data/playlists.ts) and [community charts](data/community-charts.json) in [the bundled library](public/data/library.json). Each community chart links to its source on the iReal Pro forums.
 - `bun scripts/build-data.ts main-playlists.html` rebuilds the full library from a saved HTML page containing the community’s `irealb://` playlist links.
 - `bun scripts/build-samples.ts` downloads and encodes missing instrument samples. It requires FFmpeg and unzip.
-- `TRANSCRIPTIONS=<folder> bun scripts/learn/build.ts` relearns comp-v3’s voicings, comping rhythms, walking lines and swing feel from transcriptions into [learned.ts](src/audio/v3/learned.ts). `bun scripts/learn/check.ts` compares the band with the recordings.
+- `bun scripts/build-samples-v4.ts` does the same for the sounds comp-v4 adds, in `public/samples/v4`. It downloads about 1.5 GB.
+- `TRANSCRIPTIONS=<folder> bun scripts/learn/build.ts` relearns comp-v3’s voicings, comping rhythms, walking lines and swing feel from transcriptions into [learned.ts](src/audio/v3/learned.ts). `TRANSCRIPTIONS=<folder> bun scripts/learn/phrases.ts` does the same for comp-v4’s comping. `bun scripts/learn/check.ts [v3 | v4]` compares a band with the recordings.
 
 ## Credits
 
 - Piano: [Salamander Grand Piano v3](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). Jazzbook trims, level-matches and encodes four stereo velocity layers as MP3.
 - Acoustic bass: [Meatbass](https://github.com/sfzinstruments/karoryfer.meatbass) by Karoryfer Samples (CC0). Jazzbook retunes and level-matches three pizzicato takes at each of three dynamics.
 - Nylon guitar: [Meta Nylon Guitar](https://github.com/facebookincubator/Meta-open-sound/tree/main/systems/instruments/meta-nylon-guitar) (CC0). Jazzbook retunes and level-matches the stereo fingerstyle and picked recordings.
+- Added for comp-v4, all trimmed, retuned, level-matched and encoded as MP3 by [build-samples-v4.ts](scripts/build-samples-v4.ts):
+  - Piano: Salamander Grand Piano v3 again, by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), with six velocity layers of a softer touch.
+  - Electric piano: [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeff Learman ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), a 1977 Rhodes Mark I.
+  - Nylon and steel-string guitar: [Meta Nylon Guitar and Meta Steel Guitar](https://github.com/facebookincubator/Meta-open-sound) (CC0).
+  - Archtop guitar: [Shinyguitar](https://github.com/sfzinstruments/karoryfer.shinyguitar) by Karoryfer Samples (CC0).
+  - Brushes: [Swirly Drums](https://github.com/sfzinstruments/karoryfer.swirly-drums) by Karoryfer Samples (CC0).
 - Other instruments: MusyngKite soundfont (CC BY-SA 3.0), rendered by [gleitz/midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts). The derived samples in `public/samples` keep that license.
-- Drums and percussion: [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios and Karoryfer Samples (CC0). Brushes and the Beep click are synthesized.
+- Drums and percussion: [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios and Karoryfer Samples (CC0). The Beep click and the brushes of comp-v1 to comp-v3 are synthesized.
 - Count-in sticks: [Drumsticks small room](https://freesound.org/people/voxlab/sounds/653344/) takes 1, 2, 6, 7 and 8 by voxlab on Freesound (CC0).
 - Chord font: Open Sans (SIL Open Font License).
 
