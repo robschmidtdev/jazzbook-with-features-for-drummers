@@ -171,7 +171,7 @@ function parts() {
   return (...[u, r, spans, hint]: Parameters<typeof figure>): Fig => {
     const b = u.bar
     const list = RIFFS[b.groove]
-    if (!list || u.n !== 4 || bpmOf(b) > 260) return figure(u, r, spans, hint)
+    if (!list || (u.n !== 4 && u.n !== 2) || bpmOf(b) > 260) return figure(u, r, spans, hint)
     if (!theme.length || of !== b.groove || (b.pos === 0 && u.at === 0)) {
       const fits = list.filter((x) => b.energy >= x.min && b.energy <= x.max)
       const from = fits.length ? fits : list
@@ -182,13 +182,17 @@ function parts() {
       count = 0
     }
     const riff = theme[(count >> 1) % 4]
-    const bar = count++ % 2
+    const half = count % 1
+    const bar = Math.floor(count) % 2
+    count += u.n === 2 ? 0.5 : 1
     const change = spans[spanAt(spans, u.p + u.n - 0.01, hint) + 1]
-    const f = read(riff, bar, !!change && change.p <= u.p + u.n + 0.01)
+    let f = read(riff, bar, !!change && change.p <= u.p + u.n + 0.01)
+    // bars of two beats: one half of the riff's bar each
+    if (u.n === 2) f = f.map((x) => [x[0] - half * 4, ...x.slice(1)] as Fig[number]).filter((x) => x[0] >= 0 && x[0] < 2)
     // the tumbao starts somewhere: the first bar of a chorus gets its downbeat
     if (f[0]?.[0] > 0 && b.chorusStart && u.at === 0) f.unshift([0, f[0][0] * 0.93, 'root', 0.7])
     // half of the turns into a new phrase walk up to it
-    if (b.toEnd === 1 && u.at + u.n >= b.n && b.pos > 2 && r() < 0.4 && !['samba', 'montuno', 'latin', 'afro', 'tango', 'disco'].includes(b.groove)) {
+    if (u.n === 4 && b.toEnd === 1 && u.at + u.n >= b.n && b.pos > 2 && r() < 0.4 && !['samba', 'montuno', 'latin', 'afro', 'tango', 'disco'].includes(b.groove)) {
       const keep = f.filter((x) => x[0] < 2)
       const step = riff.grid === 4 || b.groove === 'rock' ? 0.5 : 1
       const tail: Fig = step === 0.5 && r() < 0.6 ? [[2, 0.44, 'root', 0.66], [2.5, 0.44, 'tone', 0.58], [3, 0.44, 'fifth', 0.62], [3.5, 0.42, 'lead', 0.62]] : [[2, 0.92, 'fifth', 0.62], [3, 0.92, 'lead', 0.62]]

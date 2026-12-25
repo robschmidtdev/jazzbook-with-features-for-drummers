@@ -290,7 +290,7 @@ export function playDrums(t: Timeline, piano: Hit[], bass: BassNote[], brushes: 
       else if (w === 4 && turn === 2 && 'snare' in beat.rows) (hit(2.25, 'ghost', 0.26), hit(3.5, 'kick', 0.34))
       else if (g === 'rock' && turn === 1) hit(3.5, 'snare', 0.3)
     }
-    count++
+    count += u.n === 2 ? 0.5 : 1
     if (fill) straightFill(fillAt, u, hit, r, g, w === 3)
   }
   if (closing) {

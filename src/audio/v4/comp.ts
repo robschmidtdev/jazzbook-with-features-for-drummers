@@ -310,16 +310,20 @@ export function rhythm(t: Timeline, s: PlaySettings, r: Rand, guitar: boolean, c
       const three = u.n === 3
       const name = three ? 'waltz' : family === 'waltz' ? 'mediumup' : family
       const S = three ? 6 : 8
-      if (!text || fam !== name || pos === 4 || (b.pos % 4 === 0 && u.at === 0)) {
+      // bars of two beats share the bars of a phrase in pairs
+      const step = u.n === 2 ? 0.5 : 1
+      if (!text || fam !== name || pos >= 4 || (b.pos % (b.n === 2 ? 8 : 4) === 0 && u.at === 0)) {
         const density = s.comping === 'sparse' ? 0.6 : s.comping === 'busy' ? 1.45 : 1
         const want = DENSITY[name] * density * (0.74 + 0.52 * b.energy)
         const changes: number[] = []
         const end = u.p + (S / 2) * 4
         for (let k = spanAt(spans, u.p, hint); k < spans.length && spans[k].p < end; k++) if (spans[k].p >= u.p - 1e-6 && spans[k].root >= 0) changes.push(Math.round((spans[k].p - u.p) * 2))
         const old = fam === name ? text : ''
-        const choice = weighted(r, library.get(name)!, (x) => Math.exp(-((x.hits - want) ** 2) / 16 - 0.35 * missed(x.text, changes) - 0.3 * x.downs) * (recent.includes(x.text) ? 0.03 : 1) + 1e-9).text
+        // more chords to get through take a few more hits
+        const target = want + 0.3 * Math.max(0, changes.length - 4)
+        const choice = weighted(r, library.get(name)!, (x) => Math.exp(-((x.hits - target) ** 2) / 16 - 0.35 * missed(x.text, changes) - 0.3 * x.downs) * (recent.includes(x.text) ? 0.03 : 1) + 1e-9).text
         // answer the last four bars with the same opening now and then, so the comping has a thread
-        const thread = old && b.pos % 8 === 4 && r() < 0.32
+        const thread = old && b.pos % 8 === 4 && b.n !== 2 && r() < 0.32
         text = thread ? old.slice(0, 2 * S) + choice.slice(2 * S) : choice
         recent.push(choice)
         if (recent.length > 14) recent.shift()
@@ -327,7 +331,7 @@ export function rhythm(t: Timeline, s: PlaySettings, r: Rand, guitar: boolean, c
         pos = 0
       }
       const bar = text.slice(pos * S, pos * S + S).padEnd(S, '.')
-      pos++
+      pos += step
       const [short, medium, held] = LENGTH[name] ?? LENGTH.default
       for (let i = 0; i < u.n * 2; i++) {
         const c = bar[i]
@@ -358,11 +362,13 @@ export function rhythm(t: Timeline, s: PlaySettings, r: Rand, guitar: boolean, c
       count = 0
     }
     const pattern = theme[(count >> 1) % 4]
-    const row = pattern.bars[(count % 2) % pattern.bars.length]
-    count++
+    const row = pattern.bars[(Math.floor(count) % 2) % pattern.bars.length]
+    // the second half of a pattern on every other bar of two beats
+    const shift = (count % 1) * 4 * pattern.grid
+    count += u.n === 2 ? 0.5 : 1
     const g = pattern.grid
     for (let i = 0; i < u.n * g; i++) {
-      const c = row[i % row.length]
+      const c = row[(i + shift) % row.length]
       if (!c || c === '.') continue
       const x = i / g
       const low = c.toLowerCase()
@@ -393,7 +399,7 @@ export function rhythm(t: Timeline, s: PlaySettings, r: Rand, guitar: boolean, c
     for (const x of taken) if (x < c.p) before = Math.max(before, x)
     else behind = Math.min(behind, x)
     const long = Math.min(behind, c.p + 8) - Math.max(before, c.p - 8) > Math.min(7, bpmOf(b) / 12)
-    if (c.len < 0.9 || (!long && r() > chance)) return
+    if (c.len < 0.9 || (!long && r() > (c.len < 2.1 && s.comping !== 'sparse' ? chance + 0.2 : chance))) return
     const family = guitar && b.groove === 'bossa' ? undefined : FAMILY[b.groove]?.(bpmOf(b))
     const table = family ? ARRIVE[units[ui].n === 3 ? 'waltz' : family === 'waltz' ? 'mediumup' : family] : null
     const spots = table ? table.slice(0, 9).map((w, k) => ({ w: k === 1 ? w * 0.45 : w, p: c.p + (k - 1) / 2 })).filter((x) => x.w > 0 && x.p >= 0.5 && x.p < c.p + c.len - 0.4 && free(x.p)) : []
