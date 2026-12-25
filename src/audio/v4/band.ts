@@ -95,7 +95,8 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
   const guitar = chordInst === 'guitar' ? guitarFor(style) : undefined
   const hits = rhythm(t, s, rand(1), !!guitar, closing)
   // two chords in a row on organ or strings blur into each other: same rhythm, tied where it can be
-  const voicings = voice(hits, spans, chordInst || 'piano', s.rich, rand(2), guitar)
+  const still = !!guitar && s.bossaGuitar !== 'free'
+  const voicings = voice(hits, spans, chordInst || 'piano', s.rich, rand(2), guitar, still)
   const lag = pianoLag(bpm)
   const note = (n: ChordNote | BassNote, track: 'chords' | 'pad' | 'bass', inst: string, late: number, loose: number, r: Rand) => {
     const at = Math.max(0, time(n.p, n.raw) + late + ('delay' in n ? n.delay : 0) + bell(r) * loose)
@@ -108,7 +109,7 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
     const r = rand(3)
     // the hand comes down as one: loosen each hit, not each note
     const loose = new Map<number, number>()
-    for (const n of playChords(hits, spans, voicings, chordInst, rand(4), guitar)) {
+    for (const n of playChords(hits, spans, voicings, chordInst, rand(4), guitar, still)) {
       if (!loose.has(n.p)) loose.set(n.p, bell(r) * 0.007)
       note(n, 'chords', chordInst, (guitar ? 0.004 : lag) + loose.get(n.p)!, 0, r)
     }

@@ -37,6 +37,8 @@ export interface AppPrefs {
   diagrams: 'off' | 'piano' | 'guitar' | 'ukulele' | 'live'
   /** piano, guitar and ukulele diagrams in a window over the chart instead of under it */
   diagramsFloating: boolean
+  /** a piano roll of what the band's chord player plays, beside the chart */
+  roll: boolean
   spelling: Spelling
   /** chords by letter or as degrees of the key */
   chordNames: ChordNames
@@ -81,6 +83,7 @@ const DEFAULT_PREFS: AppPrefs = {
   play: DEFAULT_SETTINGS,
   diagrams: 'off',
   diagramsFloating: false,
+  roll: false,
   spelling: 'auto',
   chordNames: 'letters',
   memorize: false,
@@ -234,6 +237,7 @@ export function mergePrefs(saved: SavedPrefs | undefined): AppPrefs {
   }
   if (typeof play.clickBackbeat !== 'boolean') play.clickBackbeat = DEFAULT_SETTINGS.clickBackbeat
   if (!['sparse', 'normal', 'busy', 'long'].includes(play.comping)) play.comping = DEFAULT_SETTINGS.comping
+  if (play.bossaGuitar !== 'steady' && play.bossaGuitar !== 'free') play.bossaGuitar = DEFAULT_SETTINGS.bossaGuitar
   // "speed up each chorus" from before the tempo could also slow down: a step set means speed up
   if (!['up', 'down', 'updown'].includes(play.practiceTempoMode)) play.practiceTempoMode = 'up'
   if (!(Number.isInteger(play.practiceTempoUp) && play.practiceTempoUp >= 1)) play.practiceTempoUp = DEFAULT_SETTINGS.practiceTempoUp
@@ -245,6 +249,7 @@ export function mergePrefs(saved: SavedPrefs | undefined): AppPrefs {
   const merged = { ...DEFAULT_PREFS, ...prefs, play, version: DEFAULT_PREFS.version }
   if (!Object.hasOwn(TRANSPOSING, merged.instrument)) merged.instrument = DEFAULT_PREFS.instrument
   if (typeof merged.diagramsFloating !== 'boolean') merged.diagramsFloating = DEFAULT_PREFS.diagramsFloating
+  if (typeof merged.roll !== 'boolean') merged.roll = DEFAULT_PREFS.roll
   if (typeof merged.leftHanded !== 'boolean') merged.leftHanded = DEFAULT_PREFS.leftHanded
   if (merged.guitarVoicings !== 'jazz' && merged.guitarVoicings !== 'open') merged.guitarVoicings = DEFAULT_PREFS.guitarVoicings
   return merged

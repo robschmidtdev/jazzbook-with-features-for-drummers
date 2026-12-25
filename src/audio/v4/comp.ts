@@ -11,7 +11,7 @@ import type { PlaySettings } from '../v3/engine'
 import { stringFor, strings, strumForm } from './guitar'
 import { ARRIVE, COMPING } from './learned'
 import type { Touch } from './sampler'
-import type { Guitar } from './sounds'
+import { STRINGS, type Guitar } from './sounds'
 
 /**
  * How a hit is played: whole chord, one voice of a broken chord (1 lowest), the top note with its
@@ -213,6 +213,13 @@ const PATTERNS: Partial<Record<Groove, Pattern[]>> = {
     at(P(2, 'xx .x x. xx', '.x .x xx .x'), 0.6),
   ],
 }
+/**
+ * A bossa guitar that keeps still: the bossa clave, the same two bars from the first chorus to the
+ * last, over a thumb on one and three. The drummer's cross-stick plays it too.
+ */
+const STEADY = P(2, 'o. .o .. o.', '.. o. .o ..')
+/** does the guitar keep to STEADY here? */
+const steadyIn = (s: PlaySettings, guitar: boolean, g: Groove) => guitar && g === 'bossa' && s.bossaGuitar !== 'free'
 const SIX: Partial<Record<Groove, Pattern[]>> = {
   waltz: [P(2, 'x. .x ..'), P(2, '.. x. x.')],
 }
@@ -348,7 +355,8 @@ export function rhythm(t: Timeline, s: PlaySettings, r: Rand, guitar: boolean, c
       }
       continue
     }
-    const list = (u.n === 3 && SIX[b.groove]) || PATTERNS[b.groove]!
+    const still = steadyIn(s, guitar, b.groove)
+    const list = still ? [STEADY] : (u.n === 3 && SIX[b.groove]) || PATTERNS[b.groove]!
     const start = b.pos === 0 && u.at === 0
     if (!theme.length || themeFor !== b.groove || start) {
       const fits = list.filter((x) => b.energy >= (x.min ?? 0) && b.energy <= (x.max ?? 1))
@@ -357,7 +365,7 @@ export function rhythm(t: Timeline, s: PlaySettings, r: Rand, guitar: boolean, c
       const main = weighted(r, from, (x) => (x.w ?? 1) * (x === last ? 0.35 : 1))
       const other = weighted(r, from, (x) => (x.w ?? 1) * (x === main ? 0.15 : 1))
       // theme, variation, theme, answer: two bars each
-      theme = [main, vary(main, r, b.energy), r() < 0.5 ? main : vary(main, r, b.energy), r() < 0.6 ? vary(other, r, b.energy) : vary(main, r, b.energy + 0.4)]
+      theme = still ? [main, main, main, main] : [main, vary(main, r, b.energy), r() < 0.5 ? main : vary(main, r, b.energy), r() < 0.6 ? vary(other, r, b.energy) : vary(main, r, b.energy + 0.4)]
       themeFor = b.groove
       count = 0
     }
@@ -373,13 +381,13 @@ export function rhythm(t: Timeline, s: PlaySettings, r: Rand, guitar: boolean, c
       const x = i / g
       const low = c.toLowerCase()
       const accent = c === 'X' || c === 'H' || (c === 'O' && b.energy > 0.6)
-      if (s.comping === 'sparse' && x % 1 > 0.01 && !accent && low !== 'o' && !'1234b'.includes(c) && r() < 0.45) continue
+      if (!still && s.comping === 'sparse' && x % 1 > 0.01 && !accent && low !== 'o' && !'1234b'.includes(c) && r() < 0.45) continue
       if ('1234hjigb'.includes(low)) place(u, x, low as Kind, low === 'b' ? 0.9 : low === 'g' ? 0.1 : '1234'.includes(low) ? 1.8 : 0.42, accent, g === 3, vel * (low === 'g' ? 0.6 : low === 'b' ? 0.95 : low === 'i' ? 0.82 : 0.92) + (accent ? 0.06 : 0))
       else place(u, x, 'chord', c === 'O' ? 8 : low === 'o' ? (g === 4 ? 0.7 : 0.8) : b.groove === 'reggae' ? 0.3 : b.groove === 'bossa' ? 0.55 : g === 4 ? 0.22 : 0.34, accent, g === 3, vel + (accent ? 0.1 : 0) + (low === 'x' && !accent ? -0.02 : 0) + (x % 1 ? bell(r) * 0.02 : 0))
     }
     if (b.groove === 'bossa') for (let i = 0; i < u.n; i += 2) place(u, i, 'b', 1.7, false, false, vel * 0.8)
     // busy adds a light answer in a gap
-    if (s.comping === 'busy' && r() < 0.5) place(u, u.n - 0.5, 'chord', 0.3, false, false, vel - 0.04)
+    if (!still && s.comping === 'busy' && r() < 0.5) place(u, u.n - 0.5, 'chord', 0.3, false, false, vel - 0.04)
   }
 
   // a chord nobody played yet: most of them still have to be heard, but not always on the beat
@@ -393,6 +401,7 @@ export function rhythm(t: Timeline, s: PlaySettings, r: Rand, guitar: boolean, c
     while (ui + 1 < units.length && units[ui + 1].p <= c.p + 1e-6) ui++
     const b = units[ui].bar
     if (b.trade) return
+    if (steadyIn(s, guitar, b.groove) && s.comping !== 'long') return void hits.push({ p: c.p, len: Math.min(0.8, c.len), vel: soft(b), kind: 'chord', bar: b, span: i, push: false })
     if (s.comping === 'long') return void hits.push({ p: c.p, len: 64, vel: soft(b), kind: 'chord', bar: b, span: i, push: false })
     // a rest is part of comping, a silence is not: nobody waits much over a bar and a half, or five seconds
     let [before, behind] = [-Infinity, Infinity]
@@ -486,23 +495,37 @@ function songbook(c: Span) {
   return strumForm(c.root, [...new Set(tones)])
 }
 
+/** the thumb's lowest note for a pitch class, on the low strings */
+const thumbNote = (pc: number) => 40 + ((pc - 4 + 12) % 12)
+/** what speaks against a grip when the thumb has to hold the root under it */
+function reach(notes: number[], root: number): number {
+  const bass = thumbNote(root)
+  const on = strings(notes)
+  if (bass >= notes[0] || !on) return 4
+  const string = stringFor(bass, on[0])
+  if (string >= on[0]) return 4
+  const frets = [bass - STRINGS[string], ...notes.map((n, i) => n - STRINGS[on[i]])].filter((f) => f > 0)
+  return frets.length ? Math.max(0, Math.max(...frets) - Math.min(...frets) - 3) * 1.5 : 0
+}
+
 const CANDS = 16
 /** how closely the top notes keep to the line drawn for them */
 const FOLLOW = 1.7
 /** pick a voicing for every hit so the top line sings and the hands move little */
-export function voice(hits: Hit[], spans: Span[], inst: string, rich: boolean, r: Rand, guitar?: Guitar): number[][] {
+export function voice(hits: Hit[], spans: Span[], inst: string, rich: boolean, r: Rand, guitar?: Guitar, still = false): number[][] {
   // strummed: the shapes a songbook gives
   if (guitar === 'steel') return hits.map((h) => songbook(spans[h.span]).notes)
   const range = inst === 'guitar' && hits.some((h) => h.bar.groove === 'gypsy') ? RANGES.pump : RANGES[inst] ?? RANGES.piano
   const hands: Hands = inst === 'guitar' ? 'guitar' : 'piano'
   // one choice per run of hits that share a chord and follow each other closely in a pattern
-  const steps: { span: number; p: number; from: number; to: number; energy: number; fixed: boolean }[] = []
+  const steps: { span: number; p: number; from: number; to: number; energy: number; still: boolean }[] = []
   hits.forEach((h, i) => {
     const q = steps[steps.length - 1]
+    const same = still && h.bar.groove === 'bossa'
     const learned = !!FAMILY[h.bar.groove]
-    const steady = q && q.span === h.span && (!learned ? h.p - q.p < 3.99 : h.p - q.p < 0.6)
+    const steady = q && q.span === h.span && (same || !learned ? h.p - q.p < 3.99 : h.p - q.p < 0.6)
     if (steady) q.to = i
-    else steps.push({ span: h.span, p: h.p, from: i, to: i, energy: h.bar.energy, fixed: !learned })
+    else steps.push({ span: h.span, p: h.p, from: i, to: i, energy: h.bar.energy, still: same })
   })
   interface Node { notes: number[]; cost: number; prev: number }
   // The line the top notes should follow: steps drawn from what pianists play, kept in a comfortable
@@ -510,6 +533,11 @@ export function voice(hits: Hit[], spans: Span[], inst: string, rich: boolean, r
   const line: number[] = []
   let at0 = range.top + bell(r) * 3
   for (const [k, st] of steps.entries()) {
+    // the hand stays in one place on the neck, and a chord is the same grip every time
+    if (st.still) {
+      line.push((at0 = range.top - 2))
+      continue
+    }
     const mid = range.top + (st.energy - 0.5) * 9
     if (k) {
       const same = steps[k - 1].span === st.span
@@ -526,7 +554,7 @@ export function voice(hits: Hit[], spans: Span[], inst: string, rich: boolean, r
     const cands: { notes: number[]; cost: number }[] = []
     const top = line[k]
     for (const x of grips(c, inst, range, hands, rich)) {
-      const cost = x.cost + Math.min(7, Math.abs(x.notes[x.notes.length - 1] - top) * FOLLOW) + r() * 0.7
+      const cost = x.cost + Math.min(7, Math.abs(x.notes[x.notes.length - 1] - top) * (st.still ? 0.35 : FOLLOW)) + (st.still ? reach(x.notes, c.bass) : r() * 0.7)
       if (cands.length === CANDS && cost >= cands[CANDS - 1].cost) continue
       if (cands.length === CANDS) cands.pop()
       let at = cands.length
@@ -572,6 +600,20 @@ export function voice(hits: Hit[], spans: Span[], inst: string, rich: boolean, r
     for (let i = steps[k].from; i <= steps[k].to; i++) out[i] = n.notes
     at = n.prev
   }
+  if (still) {
+    // the grip this chord gets most often is its grip
+    const name = (h: Hit) => `${spans[h.span].root}/${spans[h.span].bass}/${spans[h.span].q}`
+    const count = new Map<string, Map<string, number>>()
+    const mine = (i: number) => hits[i].bar.groove === 'bossa'
+    out.forEach((n, i) => {
+      if (!mine(i)) return
+      const of = count.get(name(hits[i])) ?? new Map<string, number>()
+      count.set(name(hits[i]), of.set(n.join(), (of.get(n.join()) ?? 0) + 1))
+    })
+    out.forEach((_, i) => {
+      if (mine(i)) out[i] = [...count.get(name(hits[i]))!].reduce((a, b) => (b[1] > a[1] ? b : a))[0].split(',').map(Number)
+    })
+  }
   return out
 }
 
@@ -579,7 +621,7 @@ export function voice(hits: Hit[], spans: Span[], inst: string, rich: boolean, r
 const PEDAL = new Set<Groove>(['ballad', 'balladSwing', 'popBallad', 'bolero', 'even8', 'smooth', 'rnb', 'rock128'])
 
 /** turn hits and voicings into notes */
-export function playChords(hits: Hit[], spans: Span[], voicings: number[][], inst: string, r: Rand, guitar?: Guitar): ChordNote[] {
+export function playChords(hits: Hit[], spans: Span[], voicings: number[][], inst: string, r: Rand, guitar?: Guitar, still = false): ChordNote[] {
   const out: ChordNote[] = []
   const chordEnd = (h: Hit) => spans[h.span] ? spans[h.span].p + spans[h.span].len : h.p + h.len
   let thumb = 0
@@ -605,7 +647,9 @@ export function playChords(hits: Hit[], spans: Span[], voicings: number[][], ins
       const first = Math.abs(h.p - c.p) < 0.6 || c.slash
       const pc = first || thumb % 2 === 0 ? c.bass : (c.root + c.h.tones.fifth) % 12
       thumb = first ? 1 : thumb + 1
-      let m = 40 + ((pc - 4 + 12) % 12)
+      let m = thumbNote(pc)
+      // where the fifth is out of reach a steady thumb plays the root again
+      if (still && g === 'bossa' && m >= notes[0] && m - 12 < 40) m = thumbNote(c.bass)
       if (strummed) {
         // the shape's own bass note, and the fifth beside it on the low strings
         const home = notes.find((x) => x % 12 === c.bass) ?? m

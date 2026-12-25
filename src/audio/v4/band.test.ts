@@ -134,3 +134,30 @@ test('MIDI export has the band in it', async () => {
   expect(String.fromCharCode(...b.slice(0, 4))).toBe('MThd')
   expect(b.length).toBeGreaterThan(2000)
 })
+
+test('steady bossa guitar: two bars over and over, one grip a chord, thumb on one and three', () => {
+  const bossa = { ...byTitle('The Girl From Ipanema'), repeats: 2 }
+  const { perf, chords } = play({ style: 'Jazz-Bossa Nova', repeats: 2, arrange: false }, bossa)
+  const bars = perf.visuals.filter((v) => v.beat === 0)
+  const figures = bars.map((b, i) => {
+    const until = bars[i + 1]?.time ?? perf.end
+    const at = new Map<number, number[]>()
+    for (const e of chords) if (e.time >= b.time - 0.05 && e.time < until - 0.05) {
+      const k = Math.round(((e.time - b.time) * b.tempo) / 30)
+      at.set(k, [...(at.get(k) ?? []), e.midi].sort((x, y) => x - y))
+    }
+    return at
+  })
+  const grips = new Map<string, Set<string>>()
+  figures.forEach((f, i) => {
+    const fingers = [...f].filter(([, n]) => n.length > 1).map(([k]) => k).sort((a, b) => a - b)
+    expect([i, fingers]).toEqual([i, i % 2 ? [2, 5] : [0, 3, 6]])
+    expect([i, f.has(0), f.has(4)]).toEqual([i, true, true])
+    const name = perf.measures[bars[i].measure].chords.map((c) => c.chord && c.chord.root + c.chord.quality).join()
+    if (name) for (const [k, n] of f) if (k && k !== 4 && n.length > 1) grips.set(name, (grips.get(name) ?? new Set()).add(n.join()))
+  })
+  for (const [name, set] of grips) if (!name.includes(',')) expect([name, set.size]).toEqual([name, 1])
+  // free still wanders
+  const free = play({ style: 'Jazz-Bossa Nova', repeats: 2, bossaGuitar: 'free' }, bossa).chords
+  expect(new Set(free.map((e) => e.midi)).size).toBeGreaterThan(new Set(chords.map((e) => e.midi)).size)
+})

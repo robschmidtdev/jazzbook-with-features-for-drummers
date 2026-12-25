@@ -323,6 +323,17 @@ export function PlayerPanel(props: PlayerProps) {
             ))}
           </div>
         </Row>
+        {comp === 'comp-v4' && style.family === 'bossa' && instFor('chords') === 'guitar' && settings.comping !== 'long' && (
+          <Row label="Bossa guitar" title="Steady keeps to one pattern and one shape for each chord. Free changes both as it goes.">
+            <div className="seg-group">
+              {(['steady', 'free'] as const).map((b) => (
+                <button key={b} className={settings.bossaGuitar === b ? 'on' : ''} onClick={() => onChange({ bossaGuitar: b }, true)}>
+                  {b === 'steady' ? 'Steady' : 'Free'}
+                </button>
+              ))}
+            </div>
+          </Row>
+        )}
       </Group>
       <Group
         title="Mix"

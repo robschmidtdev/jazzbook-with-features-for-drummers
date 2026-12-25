@@ -32,6 +32,8 @@ export interface PlaySettings {
   rich: boolean
   /** how often the chords instrument plays; long: each chord once, held to the next change */
   comping: 'sparse' | 'normal' | 'busy' | 'long'
+  /** the bossa guitar of comp-v4: one figure and one grip per chord all the way, or free */
+  bossaGuitar: 'steady' | 'free'
   /** in swing, the bass plays half notes through the head (band arrangement) and walks from the solos */
   twoFeel: boolean
   practiceTempo: number // bpm the tempo moves each chorus (0 = off)
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: PlaySettings = {
   barLength: 1,
   rich: false,
   comping: 'normal',
+  bossaGuitar: 'steady',
   twoFeel: false,
   practiceTempo: 0,
   practiceTempoMode: 'up',
