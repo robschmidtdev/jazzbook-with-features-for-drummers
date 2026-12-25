@@ -98,7 +98,7 @@ export async function load(ctx: BaseAudioContext, ids: Iterable<string>, onProgr
   }))
   return { missing, total: list.length }
 }
-const ready = (ctx: BaseAudioContext, id: string | undefined) => (id ? buffers.get(`${ctx.sampleRate}/${id}`) : undefined)
+export const ready = (ctx: BaseAudioContext, id: string | undefined) => (id ? buffers.get(`${ctx.sampleRate}/${id}`) : undefined)
 
 /** the recording an event asks for, or while it is missing the nearest one that is there */
 function find(ctx: BaseAudioContext, e: Ev & { kind: 'note' }): { buf: AudioBuffer; base: number } | null {
@@ -117,12 +117,12 @@ function find(ctx: BaseAudioContext, e: Ev & { kind: 'note' }): { buf: AudioBuff
 // ---------- mixer ----------
 /** loudness of each recorded set at the same velocity, brought into line */
 const TRIM: Record<string, number> = { piano: 1, epiano: 0.9, guitar: 0.68, vibes: 1.2, organ: 0.42, strings: 0.95, bass: 1, ebass: 1 }
-const PLACE: Record<Track, number> = { chords: -0.12, pad: 0.1, bass: 0, drums: 0.05 }
-const SEND: Record<Track, number> = { chords: 0.9, pad: 1, bass: 0.1, drums: 0.45 }
+export const PLACE: Record<Track, number> = { chords: -0.12, pad: 0.1, bass: 0, drums: 0.05 }
+export const SEND: Record<Track, number> = { chords: 0.9, pad: 1, bass: 0.1, drums: 0.45 }
 const GAIN: Record<Track, number> = { chords: 1.85, pad: 0.6, bass: 0.9, drums: 1.15 }
 
 /** a small damped room: a few early reflections and a short dark tail */
-function room(ctx: BaseAudioContext): AudioBuffer {
+export function room(ctx: BaseAudioContext): AudioBuffer {
   const sr = ctx.sampleRate
   const len = Math.floor(sr * 0.9)
   const buf = ctx.createBuffer(2, len, sr)
@@ -147,7 +147,7 @@ function room(ctx: BaseAudioContext): AudioBuffer {
   return buf
 }
 
-function shelf(ctx: BaseAudioContext, type: BiquadFilterType, f: number, gain: number, q = 0.7): BiquadFilterNode {
+export function shelf(ctx: BaseAudioContext, type: BiquadFilterType, f: number, gain: number, q = 0.7): BiquadFilterNode {
   const b = ctx.createBiquadFilter()
   b.type = type
   b.frequency.value = f
@@ -167,7 +167,7 @@ export interface Mixer {
 /** level into the glue compressor */
 const DRIVE = 3
 /** straight up to 0.7, then bending towards 0.97; covers -2 to 2, so what goes in is halved first */
-const CEILING = Float32Array.from({ length: 4097 }, (_, i) => {
+export const CEILING = Float32Array.from({ length: 4097 }, (_, i) => {
   const x = i / 1024 - 2
   const a = Math.abs(x)
   return a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.27 * Math.tanh((a - 0.7) / 0.27))
@@ -255,7 +255,7 @@ export function mixer(ctx: BaseAudioContext, s: PlaySettings, level = LEVEL): Mi
   return { in: inputs, out, stems, set }
 }
 /** a slider that feels even: half way is about 9 dB down */
-const taper = (v: number) => Math.max(0, v) ** 1.5
+export const taper = (v: number) => Math.max(0, v) ** 1.5
 
 // ---------- notes ----------
 export interface Voices {

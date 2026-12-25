@@ -192,6 +192,16 @@ export function practiceTempoRamp(base: number, s: Pick<PlaySettings, 'practiceT
   return { tempos, more }
 }
 
+/** what a band brings to the player: how it plays and how it sounds (comp-v4 brings its own) */
+export interface Parts {
+  build: typeof build
+  choose: typeof choose
+  load: typeof load
+  mixer(ctx: BaseAudioContext, s: PlaySettings, level?: number, style?: StyleDef): Mixer
+  trigger: typeof trigger
+}
+const PARTS: Parts = { build, choose, load, mixer, trigger }
+
 /** instrument sounds are being downloaded */
 export const fetchingSounds = (): boolean => isFetching()
 
@@ -232,6 +242,11 @@ export class Player {
   private handover: { take: Take; startTime: number; perf: Performance } | null = null
   private building = false
   private pending: { timer: ReturnType<typeof setTimeout>; song: Song; settings: PlaySettings; patch: Partial<PlaySettings>; again: boolean } | null = null
+
+  private readonly parts: Parts
+  constructor(parts: Parts = PARTS) {
+    this.parts = parts
+  }
 
   subscribe(fn: PlayerListener) {
     this.listeners.add(fn)
@@ -284,7 +299,7 @@ export class Player {
     if (startAt === 0 && firstPass === 0) newKeySeed()
     let perf: Performance
     try {
-      perf = buildPerformance(song, s, startAt, firstPass, this.tempoOrigin)
+      perf = this.parts.build(song, s, startAt, firstPass, this.tempoOrigin)
     } catch (e) {
       console.error(e)
       this.stop()
@@ -307,6 +322,7 @@ export class Player {
     this.last = first.order >= 0 ? first : null
     this.building = false
     this.run()
+    const { choose, load, mixer } = this.parts
     const ids = choose(perf.events)
     // a recording must not wait for sounds later on: fetch what the next blocks could need as well
     if (preloadAll && perf.nextPass !== undefined) for (const id of choose(this.more(perf.nextPass).events)) ids.add(id)
@@ -342,7 +358,7 @@ export class Player {
       this.release(old.take, start)
       this.handover = null
     }
-    const mix = mixer(ctx, this.settings)
+    const mix = mixer(ctx, this.settings, undefined, perf.style)
     mix.out.connect(this.bus!)
     const zero = perf.visuals[cue].time
     this.startTime = start - zero
@@ -366,7 +382,7 @@ export class Player {
     if (this.timer === null) this.timer = setInterval(() => this.tick(), 25)
   }
   private more(pass: number): Performance {
-    return buildPerformance(this.song!, { ...this.settings, countIn: 'off', intro: false }, 0, pass, this.tempoOrigin)
+    return this.parts.build(this.song!, { ...this.settings, countIn: 'off', intro: false }, 0, pass, this.tempoOrigin)
   }
 
   private schedule(take: Take, perf: Performance, zero: number, until: number) {
@@ -378,7 +394,7 @@ export class Player {
       take.next++
       // after a stall, skip what is long gone instead of playing it all at once
       if (at < now - 0.08) continue
-      trigger(this.ctx!, take.mix, e, Math.max(at, now), take.voices)
+      this.parts.trigger(this.ctx!, take.mix, e, Math.max(at, now), take.voices)
     }
   }
 
@@ -409,7 +425,7 @@ export class Player {
           if (token !== this.token) return
           const next = this.more(pass)
           const shift = perf.end - next.visuals[0].time
-          void load(ctx, choose(next.events)).then(() => {
+          void this.parts.load(ctx, this.parts.choose(next.events)).then(() => {
             if (token !== this.token) return
             for (const e of next.events) perf.events.push({ ...e, time: e.time + shift })
             for (const v of next.visuals) perf.visuals.push({ ...v, time: v.time + shift })
@@ -564,6 +580,7 @@ export class Player {
   async preview(notes: number[], inst = 'piano'): Promise<void> {
     const ctx = this.ensureCtx()
     const events: Ev[] = [...notes].sort((a, b) => a - b).map((midi, i) => ({ time: i * (inst === 'guitar' ? 0.028 : 0.008), kind: 'note', track: 'chords', inst, midi, dur: 1.8, vel: 0.55 }))
+    const { choose, load, mixer, trigger } = this.parts
     const { missing, total } = await load(ctx, choose(events))
     if (total && missing === total) throw new Error('no sounds')
     const mix = mixer(ctx, { ...this.settings, volumes: DEFAULT_SETTINGS.volumes }, 1)
@@ -580,13 +597,14 @@ export const player = new Player()
 const forExport = (s: PlaySettings): PlaySettings => ({ ...s, countIn: 'off', loop: null, repeats: s.repeats > 0 ? s.repeats : DEFAULT_SETTINGS.repeats })
 
 /** the performance as a WAV file, without the count-in */
-export async function renderWav(song: Song, s: PlaySettings, onProgress?: (p: number) => void): Promise<Blob> {
+export async function renderWav(song: Song, s: PlaySettings, onProgress?: (p: number) => void, parts = PARTS): Promise<Blob> {
+  const { build, choose, load, mixer, trigger } = parts
   const settings = forExport(s)
-  const perf = buildPerformance(song, settings)
+  const perf = build(song, settings, 0, 0, 0)
   const rate = 44100
   const ctx = new OfflineAudioContext(2, Math.ceil((perf.duration + 0.5) * rate), rate)
   await load(ctx, choose(perf.events), (p) => onProgress?.(p * 0.3))
-  const mix = mixer(ctx, settings)
+  const mix = mixer(ctx, settings, undefined, perf.style)
   mix.out.connect(ctx.destination)
   const voices: Voices = { hat: null }
   // hand the notes over a few seconds at a time: thousands of waiting nodes make rendering crawl
@@ -635,7 +653,7 @@ export async function renderWav(song: Song, s: PlaySettings, onProgress?: (p: nu
 }
 
 /** the performance as a MIDI file, without the count-in */
-export function renderMidi(song: Song, s: PlaySettings): Blob {
+export function renderMidi(song: Song, s: PlaySettings, parts = PARTS): Blob {
   const settings = forExport(s)
-  return midiFile(buildPerformance(song, settings), settings)
+  return midiFile(parts.build(song, settings, 0, 0, 0), settings)
 }
