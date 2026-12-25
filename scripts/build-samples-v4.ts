@@ -138,7 +138,11 @@ function detune([l, r]: Audio, midi: number): number {
   return at
 }
 
-function write(a: Audio, id: string, level: number, o: { mono?: boolean; quality?: number; side?: number; loud?: number } = {}) {
+/**
+ * Write a sound as an MP3. `noise`: hiss from end to end, where a variable bitrate leaves a few lone
+ * partials whistling at the top; these get bits enough, and no top octave to whistle in.
+ */
+function write(a: Audio, id: string, level: number, o: { mono?: boolean; quality?: number; side?: number; loud?: number; noise?: boolean } = {}) {
   const gain = 10 ** ((level - loudness(a, o.loud ?? 0.4)) / 20)
   const n = a[0].length
   const pcm = new Float32Array(n * 2)
@@ -154,7 +158,7 @@ function write(a: Audio, id: string, level: number, o: { mono?: boolean; quality
   if (peak > 0.98) console.log('peak', id, peak.toFixed(2))
   const out = `public/samples/${id}.mp3`
   mkdirSync(out.replace(/\/[^/]+$/, ''), { recursive: true })
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i', '-', '-ac', o.mono ? '1' : '2', '-c:a', 'libmp3lame', '-q:a', String(o.quality ?? 4), '-map_metadata', '-1', out], { input: Buffer.from(pcm.buffer) })
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(RATE), '-ac', '2', '-i', '-', '-ac', o.mono ? '1' : '2', '-c:a', 'libmp3lame', ...(o.noise ? ['-b:a', '160k', '-cutoff', '15500'] : ['-q:a', String(o.quality ?? 4)]), '-map_metadata', '-1', out], { input: Buffer.from(pcm.buffer) })
   if (r.status !== 0) throw new Error(`${id}\n${r.stderr}`)
 }
 
@@ -255,15 +259,63 @@ async function brush(mics: Record<string, number>, name: (mic: string) => string
   run('ffmpeg', ['-v', 'error', '-y', ...files.flatMap((f) => ['-i', f]), '-filter_complex', mix, '-map', '[out]', '-c:a', 'pcm_f32le', wav])
   return read(wav)
 }
+/**
+ * Take out what squeaks: a brush now and then catches on the head and sings a note at 5 or 6 kHz.
+ * Wire on a drum is noise, so any partial that stands far above its neighbours is brought down to them.
+ */
+function unsqueak(x: Float32Array): Float32Array {
+  const N = 2048
+  const hop = N / 4
+  const win = Float64Array.from({ length: N }, (_, i) => Math.sin((Math.PI * (i + 0.5)) / N))
+  const out = new Float32Array(x.length)
+  const from = Math.round((2000 * N) / RATE)
+  const near = 16
+  for (let at = -N + hop; at < x.length; at += hop) {
+    const re = Float64Array.from({ length: N }, (_, i) => (x[at + i] ?? 0) * win[i])
+    const im = new Float64Array(N)
+    fft(re, im)
+    const power = re.map((v, i) => v * v + im[i] * im[i])
+    for (let k = from; k < N / 2; k++) {
+      const around = power.slice(Math.max(1, k - near), Math.min(N / 2, k + near + 1)).sort()
+      const most = around[around.length >> 1] * 10
+      if (power[k] <= most) continue
+      const g = Math.sqrt(most / power[k])
+      for (const j of [k, N - k]) (re[j] *= g, im[j] *= g)
+    }
+    // the way back is the same transform with the parts swapped
+    fft(im, re)
+    for (let i = 0; i < N; i++) if (at + i >= 0 && at + i < x.length) out[at + i] += (re[i] / N) * win[i] / 2
+  }
+  return out
+}
+function fft(re: Float64Array, im: Float64Array) {
+  const n = re.length
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1
+    for (; j & bit; bit >>= 1) j ^= bit
+    j ^= bit
+    if (i < j) ([re[i], re[j]] = [re[j], re[i]], [im[i], im[j]] = [im[j], im[i]])
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    for (let k = 0; k < len / 2; k++) {
+      const [c, s] = [Math.cos((2 * Math.PI * k) / len), -Math.sin((2 * Math.PI * k) / len)]
+      for (let i = k; i < n; i += len) {
+        const j = i + len / 2
+        const [a, b] = [re[j] * c - im[j] * s, re[j] * s + im[j] * c]
+        ;[re[j], im[j], re[i], im[i]] = [re[i] - a, im[i] - b, re[i] + a, im[i] + b]
+      }
+    }
+  }
+}
 const STIR_TONE = 'highpass=f=180,equalizer=f=1500:t=q:w=0.9:g=-3,equalizer=f=4500:t=q:w=0.6:g=4,treble=f=7000:t=q:w=0.7:g=6'
 const TAP_TONE = 'highpass=f=90,equalizer=f=3500:t=q:w=0.6:g=3,treble=f=6000:t=q:w=0.6:g=12,treble=f=10000:t=q:w=0.7:g=4'
 for (let t = 0; t < STIRS.takes; t++) add('brush', stirId(t), async () => {
-  const a = await brush({ top: 1, oh: 0.7 }, (m) => `bstir/${m}/sn_stir_dl2_rr${t + 1}.wav`, STIR_TONE)
-  write(trim(a.map((x) => x.slice(RATE)) as Audio, 60, STIRS.seconds, 0.1), stirId(t), -30, { mono: true, loud: STIRS.seconds })
+  const a = await brush({ top: 1, oh: 0.7 }, (m) => `bstir/${m}/sn_stir_dl3_rr${t + 1}.wav`, STIR_TONE)
+  write(trim(a.map((x) => unsqueak(x.slice(RATE / 4))) as Audio, 60, STIRS.seconds, 0.1), stirId(t), -30, { mono: true, loud: STIRS.seconds, noise: true })
 })
 for (let l = 0; l < TAPS.layers; l++) for (let t = 0; t < TAPS.takes; t++) add('brush', tapId(l, t), async () => {
   const a = await brush({ oh: 1, top: 0.6, btm: 0.5 }, (m) => `brush/${m}/sn_b_vl${[2, 4, 6, 8][l]}_rr${t + 1}.flac`, TAP_TONE)
-  write(trim(a, 30, 0.7, 0.3), tapId(l, t), -26, { mono: true, loud: 0.1 })
+  write(trim(a, 30, 0.7, 0.3), tapId(l, t), -26, { mono: true, loud: 0.1, noise: true })
 })
 
 const queue = [...jobs]
