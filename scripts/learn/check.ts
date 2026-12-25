@@ -1,7 +1,6 @@
 // Holds the band next to the recordings it learned from: the same measurements on both.
-// Usage: bun scripts/learn/check.ts [v3 | v4] [family...], medium and mediumup also print the walking bass
-import * as v3 from '../../src/audio/v3/engine'
-import * as v4 from '../../src/audio/v4/engine'
+// Usage: bun scripts/learn/check.ts [family...], medium and mediumup also print the walking bass
+import { buildPerformance, DEFAULT_SETTINGS } from '../../src/audio/engine'
 import { learnedTables } from './tables'
 import { songs } from './data'
 import { loadComps } from './comp'
@@ -42,8 +41,7 @@ const tests: [string, string, number, (s: (typeof songs)[number]) => boolean][] 
   ['waltz', 'Jazz-Waltz', 145, (s) => /Waltz/.test(s.groove + s.style)],
 ]
 const bass = { step: Array(25).fill(0), abs: [] as number[], turn: 0, turns: 0 }
-const { buildPerformance, DEFAULT_SETTINGS } = process.argv.includes('v3') ? v3 : v4
-const only = process.argv.slice(2).filter((x) => x !== 'v3' && x !== 'v4')
+const only = process.argv.slice(2)
 for (const [fam, style, tempo, pick] of tests) {
   if (only.length && !only.includes(fam)) continue
   const meter = fam === 'waltz' ? 3 : 4

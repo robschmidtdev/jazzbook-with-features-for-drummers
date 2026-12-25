@@ -1,7 +1,5 @@
 import { expect, test } from 'bun:test'
-import { buildPerformance, DEFAULT_SETTINGS, type PlaySettings } from '../audio/v4/engine'
-import * as v1 from '../audio/engineV1'
-import * as v2 from '../audio/v2/engine'
+import { buildPerformance, DEFAULT_SETTINGS, type PlaySettings } from '../audio/engine'
 import type { Song } from './ireal'
 import { buildRoll, chordDegree, pianoKeys, rollRange } from './pianoRoll'
 
@@ -21,17 +19,14 @@ test('bars are as long as they are written, without the count-in', () => {
   expect(waltz.bars.map((b) => b.beats)).toEqual(Array(8).fill(3))
 })
 
-test('every engine: all its chord notes are there, inside the tune, under a chord', () => {
-  for (const build of [v1.buildPerformance, v2.buildPerformance, buildPerformance] as (typeof buildPerformance)[]) {
-    const perf = build(song(), { ...DEFAULT_SETTINGS, repeats: 2, arrange: false })
-    const r = buildRoll(perf)
-    expect(r.hits.flatMap((h) => h.notes)).toHaveLength(perf.events.filter((e) => e.kind === 'note' && e.track === 'chords').length)
-    expect(r.hits.length).toBeGreaterThan(12)
-    for (const h of r.hits) {
-      expect(h.y).toBeWithin(-0.6, r.beats + 0.6)
-      expect(h.chord).not.toBeNull()
-      expect(new Set(h.notes.map((n) => n.midi)).size).toBe(h.notes.length)
-    }
+test('all the chord notes are there, inside the tune, under a chord', () => {
+  const { perf, roll: r } = roll()
+  expect(r.hits.flatMap((h) => h.notes)).toHaveLength(perf.events.filter((e) => e.kind === 'note' && e.track === 'chords').length)
+  expect(r.hits.length).toBeGreaterThan(12)
+  for (const h of r.hits) {
+    expect(h.y).toBeWithin(-0.6, r.beats + 0.6)
+    expect(h.chord).not.toBeNull()
+    expect(new Set(h.notes.map((n) => n.midi)).size).toBe(h.notes.length)
   }
 })
 

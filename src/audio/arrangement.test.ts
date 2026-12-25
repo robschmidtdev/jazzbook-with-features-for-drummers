@@ -1,0 +1,317 @@
+import { describe, expect, test } from 'bun:test'
+import { buildMeasures, parseMusic, resolvedChords } from '../lib/chart'
+import { bassNote, type Chord } from '../lib/chords'
+import type { Song } from '../lib/ireal'
+import { buildPerformance, DEFAULT_SETTINGS } from './engine'
+
+const lib = (await Bun.file(new URL('../../public/data/library.json', import.meta.url)).json()) as {
+  songs: [string, string, string, string, number, string, string, number, number, string][]
+}
+const songs: Song[] = lib.songs.map((r) => ({ id: r[9], title: r[0], composer: r[1], style: r[2], key: r[3], transpose: r[4], music: r[5], groove: r[6], bpm: r[7], repeats: r[8] }))
+
+describe('changes across the library', () => {
+  test('a slash chord with no named chord walks its written bass note', () => {
+    const song = songs.find((s) => s.title === 'For Minors Only')!
+    const measures = buildMeasures(parseMusic(song.music))
+    for (const style of ['Jazz-Medium Swing', 'Jazz-Waltz', 'Jazz-Swing Two/Four']) {
+      const perf = buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 1, style })
+      const bass = perf.events.filter((e) => e.kind === 'note' && e.track === 'bass') as { time: number; midi: number }[]
+      let n = 0
+      for (const v of perf.visuals.filter((v) => v.beat === 0 && v.order >= 0)) {
+        for (const c of resolvedChords(measures, v.measure)) {
+          if (c.chord?.root !== 'W' || !c.chord.bass) continue
+          const at = v.time + c.beat * (60 / v.tempo)
+          const note = bass.find((e) => Math.abs(e.time - at) < 0.01)
+          expect(note && note.midi % 12).toBe(bassNote(c.chord) % 12)
+          n++
+        }
+      }
+      expect(n).toBeGreaterThan(1)
+    }
+  })
+  test('long bars stay quick to build (a loop block is built while playing)', () => {
+    const song = songs.find((s) => s.title === 'Forty Days And Forty Nights')!
+    const took = [0, 1, 2].map(() => {
+      const t = performance.now()
+      buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', barLength: 2, repeats: 0, style: 'Jazz-Medium Swing' })
+      return performance.now() - t
+    })
+    expect(Math.min(...took)).toBeLessThan(400)
+  })
+  test('every chord in a swing bar is comped', () => {
+    const song = songs.find((s) => s.title === 'Satin Doll')!
+    const perf = buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 1 })
+    const chords = perf.events.filter((e) => e.kind === 'note' && e.track === 'chords')
+    expect(chords.length).toBeGreaterThan(100)
+  })
+  test('the piano marks each new change even when the bass is muted', () => {
+    const song = songs.find((s) => s.title === 'Autumn Leaves')!
+    const settings = { ...DEFAULT_SETTINGS, countIn: 'off' as const, tempo: 120, repeats: 4 }
+    const perf = buildPerformance(song, { ...settings, instruments: { ...settings.instruments, bass: 'off' } })
+    const bars = perf.visuals.filter((v) => v.beat === 0 && v.order >= 0)
+    const [f7, next] = bars.slice(1, 3)
+    expect(perf.events.some((e) => e.kind === 'note' && e.track === 'chords'
+      && e.time >= f7.time - .24 && e.time < next.time - .24)).toBe(true)
+  })
+  test('swing keeps closely spaced written changes in short bars', () => {
+    for (const [title, guideTone] of [['All Alone', 4], ['A Blossom Fell', 10]] as const) {
+      const song = songs.find((s) => s.title === title)!
+      const perf = buildPerformance(song, {
+        ...DEFAULT_SETTINGS, countIn: 'off', style: 'Jazz-Medium Swing', tempo: 120,
+        barLength: .5, repeats: 1, arrange: false,
+      })
+      const last = perf.visuals.findLast((v) => v.beat === 0)!
+      const start = last.time + .5
+      expect(perf.events.some((e) => e.kind === 'note' && e.track === 'chords'
+        && e.time >= start - .22 && e.time < start + .20 && e.midi % 12 === guideTone)).toBe(true)
+    }
+  })
+})
+
+describe('band arrangement', () => {
+  const song = songs.find((s) => s.title === 'Autumn Leaves')!
+  const notes = (perf: ReturnType<typeof buildPerformance>, track: string) => perf.events.filter((e) => e.kind === 'note' && e.track === track) as { time: number; midi: number; dur: number }[]
+  test('the tune ends on the tonic, held from the last bar', () => {
+    const perf = buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 3 })
+    const lastBar = perf.visuals.findLast((v) => v.beat === 0)!
+    const fin = notes(perf, 'bass').filter((e) => e.time >= lastBar.time - 0.05)
+    expect(fin.length).toBe(1)
+    expect(fin[0].midi % 12).toBe(7) // G minor
+    expect(fin[0].dur).toBeGreaterThan(2)
+    // without the arrangement it plays the last bar as written
+    const plain = buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 3, arrange: false })
+    expect(notes(plain, 'bass').filter((e) => e.time >= lastBar.time - 0.05).length).toBeGreaterThan(1)
+  })
+  test('the head is lighter than the solos', () => {
+    const perf = buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 4 })
+    const byChorus = (c: number) => {
+      const vs = perf.visuals.filter((v) => v.chorus === c && v.order >= 0)
+      const [a, b] = [vs[0].time, vs.at(-1)!.time]
+      const comp = notes(perf, 'chords').filter((e) => e.time >= a && e.time <= b)
+      const beats = vs.filter((v) => v.beat === 0).length * 4
+      return { beats, vel: comp.reduce((x, e) => x + (e as unknown as { vel: number }).vel, 0) / comp.length, bass: notes(perf, 'bass').filter((e) => e.time >= a && e.time <= b).length }
+    }
+    const head = byChorus(0)
+    const solo = byChorus(2)
+    // the bass walks quarter notes in the head too
+    expect(head.bass).toBeGreaterThanOrEqual(head.beats - 4)
+    expect(head.vel).toBeLessThan(solo.vel)
+  })
+  test('half bars comp with real figures: off the beat, not just on each change', () => {
+    let off = 0, all = 0
+    for (const repeats of [2, 3, 4]) {
+      const perf = buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', repeats, barLength: .5, arrange: false })
+      const spb = 60 / perf.visuals[0].tempo
+      const starts = perf.visuals.filter((v) => v.order >= 0).map((v) => v.time)
+      const comp = notes(perf, 'chords')
+      off += comp.filter((e) => {
+        const beat = (e.time - starts[0]) / spb
+        return Math.abs(beat - Math.round(beat)) > .2
+      }).length
+      all += comp.length
+    }
+    expect(off / all).toBeGreaterThan(.25)
+  })
+  test('comping density and a head in two follow the settings', () => {
+    const hits = (comping: 'sparse' | 'normal' | 'busy') => [3, 4, 5].reduce((n, repeats) =>
+      n + notes(buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', repeats, comping }), 'chords').length, 0)
+    expect(hits('sparse')).toBeLessThan(hits('normal') * .85)
+    expect(hits('busy')).toBeGreaterThan(hits('normal') * 1.1)
+    const bass = (twoFeel: boolean) => {
+      const perf = buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 3, twoFeel })
+      const end = perf.visuals.find((v) => v.chorus === 1)!.time
+      return notes(perf, 'bass').filter((e) => e.time < end - .05).length
+    }
+    expect(bass(true)).toBeLessThan(bass(false) * .8)
+  })
+  test('an intro plays the last four bars in, and trading fours leaves the drums alone', () => {
+    const perf = buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 4, intro: true, trade4: true })
+    const intro = perf.visuals.filter((v) => v.intro && v.beat === 0)
+    expect(intro.length).toBe(4)
+    const trade = perf.visuals.filter((v) => v.trade)
+    expect(trade.length).toBeGreaterThan(30)
+    for (const v of trade) {
+      const at = notes(perf, 'bass').concat(notes(perf, 'chords')).filter((e) => e.time >= v.time + 0.05 && e.time < v.time + 60 / v.tempo - 0.05)
+      expect(at.length).toBe(0)
+    }
+    // every chorus between the heads trades: 4 choruses, the two in the middle
+    expect([...new Set(trade.map((v) => v.chorus))]).toEqual([1, 2])
+  })
+  test('trading fours: the default three choruses trade the middle one, and the fours run on across a blues', () => {
+    const bars = (perf: ReturnType<typeof buildPerformance>) => perf.visuals.filter((v) => v.beat === 0 && !v.intro && v.order >= 0)
+    const three = bars(buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', trade4: true }))
+    expect([...new Set(three.filter((v) => v.trade).map((v) => v.chorus))]).toEqual([1])
+    // the heads never trade, so one or two choruses have nothing to trade
+    for (const repeats of [1, 2]) expect(buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', trade4: true, repeats }).visuals.some((v) => v.trade)).toBe(false)
+    const blues = songs.find((x) => x.title === 'Blue Monk')!
+    const b = bars(buildPerformance(blues, { ...DEFAULT_SETTINGS, countIn: 'off', trade4: true, repeats: 4 }))
+    const traded = b.filter((v) => v.chorus === 1 || v.chorus === 2)
+    expect(traded.length).toBe(24)
+    // you 4, drums 4, you 4 | drums 4, you 4, drums 4
+    expect(traded.map((v) => (v.trade ? 'd' : 'y')).join('')).toBe('yyyyddddyyyyddddyyyydddd')
+    // until stopped: every chorus after the head trades
+    const endless = bars(buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', trade4: true, repeats: 0 }))
+    expect(endless.some((v) => v.chorus === 0 && v.trade)).toBe(false)
+    const later = [...new Set(endless.map((v) => v.chorus))].filter((c) => c > 0)
+    expect(later.length).toBeGreaterThan(0)
+    for (const c of later) expect(endless.some((v) => v.chorus === c && v.trade)).toBe(true)
+    // and the next block keeps trading
+    const next = bars(buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', trade4: true, repeats: 0 }, 0, Math.max(...later) + 1))
+    expect(next.some((v) => v.trade)).toBe(true)
+    // off: nothing trades
+    expect(buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 4 }).visuals.some((v) => v.trade)).toBe(false)
+  })
+  test('the metronome can click on 2 and 4 only', () => {
+    const clicks = (clickBackbeat: boolean) => {
+      const perf = buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 1, metronome: true, clickBackbeat })
+      const bar = perf.visuals.filter((v) => v.beat === 0 && v.order >= 0)[1]
+      const spb = 60 / bar.tempo
+      return perf.events.filter((e) => e.kind === 'drum' && e.click && e.time >= bar.time - 0.01 && e.time < bar.time + 4 * spb - 0.01).map((e) => Math.round((e.time - bar.time) / spb))
+    }
+    expect(clicks(false)).toEqual([0, 1, 2, 3])
+    expect(clicks(true)).toEqual([1, 3])
+    // 12/8: the second and fourth dotted-quarter pulse
+    const blues = songs.find((x) => x.title === 'Señor Blues')!
+    const perf = buildPerformance(blues, { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 1, metronome: true, clickBackbeat: true })
+    const bar = perf.visuals.filter((v) => v.beat === 0 && v.order >= 0)[1]
+    const spb = 60 / bar.tempo
+    const at = perf.events.filter((e) => e.kind === 'drum' && e.click && e.time >= bar.time - 0.01 && e.time < bar.time + 6 * spb - 0.01).map((e) => (e.time - bar.time) / spb)
+    expect(at.map((t) => Math.round(t * 2) / 2)).toEqual([1.5, 4.5])
+  })
+  test('until stopped: blocks keep the play order and every chord of the form', () => {
+    const s = { ...DEFAULT_SETTINGS, countIn: 'off' as const, repeats: 0 }
+    const a = buildPerformance(song, s)
+    expect(a.nextPass).toBeGreaterThan(1)
+    const b = buildPerformance(song, s, 0, a.nextPass)
+    const firstB = b.visuals.find((v) => v.order >= 0)!
+    const lastA = a.visuals.at(-1)!
+    expect(firstB.order).toBe(lastA.order + 1)
+    expect(firstB.chorus).toBe(lastA.chorus + 1)
+    // resuming at a play-order position lands on that bar
+    const r = buildPerformance(song, s, lastA.order)
+    expect(r.visuals.find((v) => v.order >= 0)!.measure).toBe(lastA.measure)
+  })
+})
+
+describe('comping density', () => {
+  const settings = { ...DEFAULT_SETTINGS, countIn: 'off' as const, repeats: 3 }
+  for (const [style, title, tempo] of [
+    ['Jazz-Medium Swing', 'Autumn Leaves', 120],
+    ['Jazz-Medium Up Swing', 'There Will Never Be Another You', 175],
+    ['Jazz-Up Tempo Swing', 'Cherokee', 250],
+    ['Jazz-Slow Swing', 'Body And Soul', 82],
+    ['Jazz-Swing Two/Four', 'All Of Me', 120],
+    ['Jazz-Ballad Swing', 'Misty', 65],
+    ['Jazz-Waltz', 'Someday My Prince Will Come', 150],
+    ['Latin-Brazil: Bossa Electric', 'Autumn Leaves', 130],
+  ] as const) {
+    test(`${style} responds to comping density`, () => {
+      const tune = songs.find(s => s.title === title)!
+      const [sparse, normal, busy] = (['sparse', 'normal', 'busy'] as const).map(comping => {
+        const { events } = buildPerformance(tune, { ...settings, style, tempo, comping })
+        const keys = events.filter(e => e.kind === 'note' && e.track === 'chords')
+        return keys.filter((e, i) => !i || e.time - keys[i - 1].time > .05)
+      })
+      expect(sparse.length, style).toBeLessThan(normal.length)
+      expect(normal.length, style).toBeLessThan(busy.length)
+      for (const h of normal) {
+        if (h.kind !== 'note') continue
+        if (style === 'Latin-Brazil: Bossa Electric') {
+          expect(h.inst).toBe('epiano')
+          // Straight eighths, including when a chord arrives early.
+          const eighth = (h.time - .05) * tempo / 30
+          expect(Math.abs(eighth - Math.round(eighth))).toBeLessThan(.2)
+        }
+      }
+    })
+  }
+})
+
+describe('long notes comping', () => {
+  /** each chord struck once when it changes (or the band comes back in), held until the next change */
+  const check = (song: Song, s: Partial<typeof DEFAULT_SETTINGS>, track = 'chords', startAt = 0, firstPass = 0) => {
+    const perf = buildPerformance(song, { ...DEFAULT_SETTINGS, countIn: 'off', arrange: false, ...s, comping: 'long' }, startAt, firstPass)
+    const measures = buildMeasures(parseMusic(song.music))
+    const bars = perf.visuals.filter((v) => v.beat === 0 && (v.order >= 0 || v.intro))
+    const barLength = s.barLength ?? 1
+    // the expected attacks, each with the time it is held until
+    const want: { time: number; until: number; spb: number }[] = []
+    const keyOf = (c: Chord | null) => (c ? `${c.root}${c.quality}/${c.bass ?? ''}` : '')
+    let key = ''
+    let group: string | null = null
+    const stop = (t: number) => {
+      const last = want.at(-1)
+      if (last && last.until < 0) last.until = t
+    }
+    for (const v of bars) {
+      const spb = 60 / v.tempo
+      const g = v.intro ? 'intro' : String(v.chorus)
+      const chords = resolvedChords(measures, v.measure)
+      if (v.trade) {
+        // the piano drops out for the drummer's four
+        stop(v.time)
+        group = null
+        if (chords.length) key = keyOf(chords.at(-1)!.chord)
+        continue
+      }
+      if (g !== group) {
+        // a new chorus (or the band coming back after the drums) strikes the chord sounding at its start
+        stop(v.time)
+        group = g
+        if (key && (!chords.length || chords[0].beat > 0)) want.push({ time: v.time, until: -1, spb })
+        else key = ''
+      }
+      for (const c of chords) {
+        const k = keyOf(c.chord)
+        if (k === key) continue
+        const t = v.time + c.beat * barLength * spb
+        stop(t)
+        key = k
+        if (k) want.push({ time: t, until: -1, spb })
+      }
+    }
+    const lastBar = bars.at(-1)!
+    const end = lastBar.time + measures[lastBar.measure].beats * barLength * 60 / lastBar.tempo
+    stop(end)
+    // rolled chords (a guitar strums) count as one attack
+    const hits: { time: number; dur: number }[] = []
+    for (const e of perf.events.filter((e) => e.kind === 'note' && e.track === track && e.time < end - 0.01) as { time: number; dur: number }[]) {
+      const h = hits.at(-1)
+      if (h && e.time - h.time < 0.1) h.dur = Math.max(h.dur, e.time - h.time + e.dur)
+      else hits.push({ time: e.time, dur: e.dur })
+    }
+    expect(hits.length).toBe(want.length)
+    for (const [i, w] of want.entries()) {
+      expect(Math.abs(hits[i].time - w.time)).toBeLessThan(0.06)
+      expect(Math.abs(hits[i].time + hits[i].dur - w.until)).toBeLessThan(0.15 * w.spb)
+    }
+    return hits.length
+  }
+  const autumn = songs.find((s) => s.title === 'Autumn Leaves')!
+  const styles = ['Jazz-Medium Swing', 'Jazz-Up Tempo Swing', 'Jazz-Ballad Swing', 'Jazz-Ballad Even', 'Jazz-Waltz', 'Jazz-Bossa Nova', 'Jazz-Latin', 'Jazz-Afro 12/8', 'Jazz-Gypsy Jazz', 'Pop-Rock', 'Pop-Funk', 'Latin-Argentina: Tango']
+  test('every style strikes each change once and holds it, at every bar length', () => {
+    for (const title of ['Autumn Leaves', 'Satin Doll', 'Someday My Prince Will Come', 'Blue Bossa', 'Giant Steps']) {
+      const song = songs.find((s) => s.title === title)!
+      for (const style of styles) for (const barLength of [0.5, 1, 2] as const) expect(check(song, { style, barLength, repeats: 2 })).toBeGreaterThan(5)
+    }
+  })
+  test('the pad holds the same long notes', () => {
+    check(autumn, { style: 'Jazz-Ballad Even', repeats: 2 }, 'pad')
+    check(autumn, { style: 'Pop-Soul', barLength: 0.5, repeats: 2 }, 'pad')
+  })
+  test('with an intro, trading fours, a loop and until stopped', () => {
+    for (const barLength of [0.5, 1] as const) {
+      check(autumn, { barLength, repeats: 4, intro: true, trade4: true })
+      check(autumn, { barLength, loop: [4, 9] })
+      const forever = buildPerformance(autumn, { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 0, comping: 'long', barLength })
+      check(autumn, { barLength, repeats: 0 })
+      check(autumn, { barLength, repeats: 0, trade4: true }, 'chords', 0, forever.nextPass)
+    }
+  })
+  test('the final chord still rings after the last bar', () => {
+    const perf = buildPerformance(autumn, { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 1, comping: 'long' })
+    const lastBar = perf.visuals.findLast((v) => v.beat === 0)!
+    const barEnd = lastBar.time + 240 / lastBar.tempo
+    expect(perf.events.some((e) => e.kind === 'note' && e.track === 'chords' && e.time > lastBar.time - 0.05 && e.time + e.dur > barEnd + 0.5)).toBe(true)
+  })
+})

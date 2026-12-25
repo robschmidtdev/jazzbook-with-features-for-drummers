@@ -2,7 +2,7 @@
 // and time running down the page. It follows the music, or stands still to be read, and any chord
 // in it can be heard on its own.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { buildPerformance, currentComp, onComp, player, type Performance, type PlaySettings } from '../audio/engine'
+import { buildPerformance, player, type Performance, type PlaySettings } from '../audio/engine'
 import { chordLabel, degreeLabel, displayChord, noteName, prettyNote, spellingUsesSharps, transposeKey, type ChordNames, type Spelling } from '../lib/chords'
 import type { Song } from '../lib/ireal'
 import { buildRoll, chordDegree, isBlack, pianoKeys, rollRange, type Key, type Roll, type RollHit } from '../lib/pianoRoll'
@@ -15,8 +15,8 @@ const MARGIN = 12
 const LINE = 0.2
 
 /** the settings that change which notes are played */
-const notesKey = (song: Song, s: PlaySettings, comp: string) =>
-  JSON.stringify([comp, song.id, song.music, song.key, song.groove, song.style, song.bpm, { ...s, volumes: 0, reverb: 0, master: 0, countIn: 0, countInVolume: 0, metronome: 0, click1: 0, click2: 0, clickBackbeat: 0 }])
+const notesKey = (song: Song, s: PlaySettings) =>
+  JSON.stringify([song.id, song.music, song.key, song.groove, song.style, song.bpm, { ...s, volumes: 0, reverb: 0, master: 0, countIn: 0, countInVolume: 0, metronome: 0, click1: 0, click2: 0, clickBackbeat: 0 }])
 
 interface Take { perf: Performance; start: number; key: string; size: number }
 
@@ -48,11 +48,9 @@ export interface PianoRollProps {
 }
 
 export function PianoRoll({ song, settings, playing, spelling, names, shift, onPlay, onClose }: PianoRollProps) {
-  const [comp, setComp] = useState(currentComp)
-  useEffect(() => onComp(() => setComp(currentComp())), [])
   const [labels, setLabels] = useState(() => saved('jazzbook.roll.labels', 'notes'))
   const [withBass, setWithBass] = useState(() => saved('jazzbook.roll.bass', '') === 'on')
-  const key = notesKey(song, settings, comp)
+  const key = notesKey(song, settings)
 
   // the take being played, kept on the page after it stops until something changes the notes
   const [take, setTake] = useState<Take | null>(null)

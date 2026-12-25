@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState, type CSSProperties } from 'react'
 import { CLICK_SOUNDS, type ClickSound } from '../audio/drums'
-import { COMPS, currentComp, effectiveTempo, INSTRUMENTS, player, practiceTempoRamp, RANDOM_KEY, renderMidi, renderWav, resolveStyle, setComp, type Comp, type PlaySettings, type Visual } from '../audio/engine'
+import { effectiveTempo, INSTRUMENTS, player, practiceTempoRamp, RANDOM_KEY, renderMidi, renderWav, resolveStyle, type PlaySettings, type Visual } from '../audio/engine'
 import { STYLES, styleFor, type Track } from '../audio/styles'
 import { MAJOR_KEYS, MINOR_KEYS, instrumentShift, keyRoot, prettyKey, transposeKey } from '../lib/chords'
 import type { Song } from '../lib/ireal'
@@ -252,7 +252,6 @@ export function PlayerPanel(props: PlayerProps) {
   // in iReal too, these styles find their second feel by the section letters
   const unmarked = style.switches === 'section' && !/\*[A-Z]/.test(song.music)
   const [exporting, setExporting] = useState('')
-  const [comp, pickComp] = useState(currentComp)
   const groups = [...new Set(STYLES.map((s) => s.group))]
   const instFor = (t: Track) => {
     const v = settings.instruments[t]
@@ -266,22 +265,6 @@ export function PlayerPanel(props: PlayerProps) {
     <div className="player">
       <Transport {...props} />
       <Group title="Band">
-        <Row label="Engine" stack>
-          <select
-            className="popup"
-            aria-label="Engine"
-            value={comp}
-            onChange={(e) => {
-              const next = e.target.value as Comp
-              pickComp(next)
-              setComp(next)
-            }}
-          >
-            {COMPS.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </Row>
         <Row label="Style" sub={unmarked ? 'mark sections A and B in the chart to switch feel' : settings.style ? undefined : 'song default'} stack>
           <select
             className="popup"
@@ -323,7 +306,7 @@ export function PlayerPanel(props: PlayerProps) {
             ))}
           </div>
         </Row>
-        {comp === 'comp-v4' && style.family === 'bossa' && instFor('chords') === 'guitar' && settings.comping !== 'long' && (
+        {style.family === 'bossa' && instFor('chords') === 'guitar' && settings.comping !== 'long' && (
           <Row label="Bossa guitar" title="Steady keeps to one pattern and one shape for each chord. Free changes both as it goes.">
             <div className="seg-group">
               {(['steady', 'free'] as const).map((b) => (
@@ -372,7 +355,7 @@ export function PlayerPanel(props: PlayerProps) {
                   .filter(([, d]) => d.tracks.includes(t.id))
                   .map(([id, d]) => (
                     <option key={id} value={id}>
-                      {comp === 'comp-v4' && id === 'guitar' ? 'Guitar' : d.name}
+                      {d.name}
                     </option>
                   ))
               )}

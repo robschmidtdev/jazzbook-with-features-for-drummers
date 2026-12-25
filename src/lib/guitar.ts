@@ -2,7 +2,7 @@
 // drop 3), the root (or a slash chord's bass) on the 6th or 5th string, no open strings.
 // A chord whose written notes don't fit over the root in a four-fret reach goes rootless, then
 // takes a five-fret reach.
-import { chordNotes } from '../audio/voicing'
+import { chordNotes } from '../audio/theory'
 import { chordIntervals, chordTones, pitchClass, type Chord } from './chords'
 
 export const GUITAR = [40, 45, 50, 55, 59, 64] // E A D G B E

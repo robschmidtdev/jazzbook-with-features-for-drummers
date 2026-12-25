@@ -1,6 +1,5 @@
-// comp-v4's comping rhythms, into src/audio/v4/learned.ts: four-bar phrases drawn from the play-alongs
-// as often as they were played. comp-v3's set (build.ts) took the most common bars, and those lean on
-// beat one. Also where the first hit on a new chord falls.
+// The comping rhythms, into src/audio/phrases.ts: four-bar phrases drawn from the play-alongs as often
+// as they were played (only taking the most common bars leans on beat one). Also where the first hit on a new chord falls.
 // Usage: TRANSCRIPTIONS=<folder> bun scripts/learn/phrases.ts
 import { writeFileSync } from 'node:fs'
 import { loadComps } from './comp'
@@ -63,7 +62,7 @@ for (const fam of ['medium', 'mediumup', 'up', 'ballad', 'bossa', 'waltz']) {
   const hist = Array.from({ length: S }, (_, s) => (out.reduce((a, p) => a + [0, 1, 2, 3].filter((b) => p[b * S + s] !== '.').length, 0) / out.length / 4).toFixed(2))
   console.log(fam, 'of', all.length, 'kept', out.length, 'hits a bar', (out.join('').replace(/\./g, '').length / out.length / 4).toFixed(2), hist.join(' '), '| arrive', arrive[fam].join(' '))
 }
-writeFileSync(new URL('../../src/audio/v4/learned.ts', import.meta.url), `// Written by scripts/learn/phrases.ts from transcriptions of real players. Do not edit by hand.
+writeFileSync(new URL('../../src/audio/phrases.ts', import.meta.url), `// Written by scripts/learn/phrases.ts from transcriptions of real players. Do not edit by hand.
 
 /** Four-bar comping rhythms on swung (or even) eighths. a short, b about a beat, c held; capitals are accents. */
 export const COMPING: Record<string, string[]> = ${JSON.stringify(phrases, null, 1)}

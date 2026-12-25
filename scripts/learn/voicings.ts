@@ -1,5 +1,5 @@
 // Voicings and comping rhythm of the play-alongs.
-import { chordClass, harmony } from '../../src/audio/v3/theory'
+import { chordClass, harmony } from '../../src/audio/theory'
 import { fit, type BeatChord } from './data'
 import { loadComps, type Comp, type Hit } from './comp'
 

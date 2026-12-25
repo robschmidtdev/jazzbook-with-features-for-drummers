@@ -1,5 +1,13 @@
 const releases = [
   {
+    date: '2026-12-25',
+    changes: [
+      ['A new band', 'Piano, guitar, bass and drums play new parts, learned from how real players comp and walk. The piano, electric piano, guitars and brushes are new recordings.'],
+      ['Piano roll', 'Open the piano roll to see every chord the band plays on a keyboard. Scroll through it to study the voicings, or let it follow along.'],
+      ['Steady bossa guitar', 'The bossa nova guitar now keeps one pattern and one shape per chord. Choose Free in the player to let it vary.'],
+    ],
+  },
+  {
     date: '2026-12-22',
     changes: [
       ['Styles that change feel', 'Latin/Swing, Bossa/Swing and Swing Two/Four play section A in one feel and swing through B, C and D, then swing all the way behind the solos. Ballad Double Time Feel doubles up between the first and last chorus.'],

@@ -3,7 +3,7 @@
 import { readdirSync, writeFileSync } from 'node:fs'
 import { alignBacking } from './backing'
 import { fit, ROOT } from './data'
-import { chordClass, harmony } from '../../src/audio/v3/theory'
+import { chordClass, harmony } from '../../src/audio/theory'
 
 export interface BassStats { cells: Record<string, number>; beat: Record<string, number>; songs: string[]; n: Record<string, number> }
 

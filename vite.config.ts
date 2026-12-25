@@ -28,7 +28,7 @@ function cacheOf(name: string, paths: string[]) {
   for (const path of paths) revision.update(path).update(readFileSync(`public${path}`))
   return `${name}-${revision.digest('hex').slice(0, 16)}`
 }
-// comp-v4's recordings have a cache of their own: whoever has the others keeps them
+// the piano, Rhodes, guitars and brushes have a cache of their own: a change to one set keeps the other
 const sampleCache = cacheOf('jazz-sounds', samples.filter(path => !path.startsWith('/samples/v4/')))
 const sampleCacheV4 = cacheOf('jazz-sounds-v4', samples.filter(path => path.startsWith('/samples/v4/')))
 
