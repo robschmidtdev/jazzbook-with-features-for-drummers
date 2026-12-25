@@ -24,6 +24,7 @@ import { Editor } from './components/Editor'
 import { ForumResults, libraryTitles } from './components/ForumSearch'
 import { canInstall, InstallHint, installLabel, shouldAutoShow } from './components/InstallHint'
 import { PlayerPanel, Transport, usePlayerState } from './components/PlayerPanel'
+import { PianoRoll } from './components/PianoRoll'
 import { LiveVoicing, SectionCue } from './components/PracticeDisplay'
 import { useLayout, useOnScreen, usePaneWidth } from './components/layout'
 import { PlaylistMenu, SUGGESTED_PLAYLIST } from './components/PlaylistMenu'
@@ -1655,6 +1656,11 @@ export default function App() {
               >
                 <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M5 8h14M9.6 3v18M14.4 3v18" stroke="currentColor" strokeWidth="1.2" /><circle cx="9.6" cy="11" r="1.6" /><circle cx="14.4" cy="14" r="1.6" /></svg>
               </button>
+              {wide && (
+                <button className={`btn-icon${prefs.roll ? ' on' : ''}`} title="Piano roll" aria-label="Piano roll" aria-pressed={prefs.roll} onClick={() => setPrefs((p) => ({ ...p, roll: !p.roll }))}>
+                  <svg viewBox="0 0 24 24" aria-hidden><rect x="4" y="3" width="16" height="18" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M4 8h16M9.3 3v5M14.7 3v5" stroke="currentColor" strokeWidth="1.4" /><path d="M8 11v3.5M12.5 11v3.5M16.5 15v3.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+                </button>
+              )}
               <button
                 className="btn-icon"
                 title="Song menu"
@@ -1676,25 +1682,30 @@ export default function App() {
           </div>
           {prefs.diagrams === 'live' && <LiveVoicing playing={ps.playing} musicKey={transposeKey(song.key || 'C', shownTranspose)} spelling={prefs.spelling} shift={writtenShift} />}
           {prefs.memorize && ps.playing && <SectionCue />}
-          <div className="chart-scroll">
-            <ChartView
-              song={song}
-              transpose={shownTranspose}
-              notation={prefs.notation}
-              showAlt={prefs.showAlt}
-              spelling={prefs.spelling}
-              names={prefs.chordNames}
-              memorizeChorus={prefs.memorize && visual && visual.measure >= 0 ? visual.chorus : null}
-              memorizeRange={visual?.loop ? selection : null}
-              activeCell={visual?.cell ?? null}
-              activeMeasure={activeMeasure}
-              onCellTap={onCellTap}
-              selection={selection}
-              onSelect={onSelect}
-              onClearSelection={onClearSelection}
-              styleLabel={styleLabel}
-            />
-            {diagramKind && !prefs.diagramsFloating && diagrams}
+          <div className={`chart-body${prefs.roll ? ' with-roll' : ''}`}>
+            <div className="chart-scroll">
+              <ChartView
+                song={song}
+                transpose={shownTranspose}
+                notation={prefs.notation}
+                showAlt={prefs.showAlt}
+                spelling={prefs.spelling}
+                names={prefs.chordNames}
+                memorizeChorus={prefs.memorize && visual && visual.measure >= 0 ? visual.chorus : null}
+                memorizeRange={visual?.loop ? selection : null}
+                activeCell={visual?.cell ?? null}
+                activeMeasure={activeMeasure}
+                onCellTap={onCellTap}
+                selection={selection}
+                onSelect={onSelect}
+                onClearSelection={onClearSelection}
+                styleLabel={styleLabel}
+              />
+              {diagramKind && !prefs.diagramsFloating && diagrams}
+            </div>
+            {prefs.roll && (
+              <PianoRoll key={song.id} song={song} settings={settings} playing={ps.playing} spelling={prefs.spelling} names={prefs.chordNames} shift={writtenShift} onPlay={play} onClose={() => setPrefs((p) => ({ ...p, roll: false }))} />
+            )}
           </div>
           {diagramKind && prefs.diagramsFloating && (
             <FloatingDiagrams single={ps.playing} onDock={() => setPrefs((p) => ({ ...p, diagramsFloating: false }))}>
@@ -1841,6 +1852,8 @@ export default function App() {
           y={diagramMenu.y}
           value={prefs.diagrams}
           floating={prefs.diagramsFloating}
+          roll={prefs.roll}
+          onRoll={(roll) => setPrefs((p) => ({ ...p, roll }))}
           onPick={(diagrams) => setPrefs((p) => ({ ...p, diagrams }))}
           onFloating={(diagramsFloating) => setPrefs((p) => ({ ...p, diagramsFloating }))}
           onClose={(refocus) => {
@@ -2239,7 +2252,7 @@ function NavIcon({ kind }: { kind: string }) {
 }
 
 /** picks how chord diagrams show: every choice listed, the current one checked */
-function DiagramMenu({ x, y, value, floating, onPick, onFloating, onClose }: { x: number; y: number; value: AppPrefs['diagrams']; floating: boolean; onPick: (mode: AppPrefs['diagrams']) => void; onFloating: (on: boolean) => void; onClose: (refocus: boolean) => void }) {
+function DiagramMenu({ x, y, value, floating, roll, onPick, onFloating, onRoll, onClose }: { roll: boolean; onRoll: (on: boolean) => void; x: number; y: number; value: AppPrefs['diagrams']; floating: boolean; onPick: (mode: AppPrefs['diagrams']) => void; onFloating: (on: boolean) => void; onClose: (refocus: boolean) => void }) {
   // x is the button's right edge: the menu lines up under it
   const [ref, pos] = useOnScreen<HTMLDivElement>(x, y, [], true)
   useMenuKeys(ref, () => onClose(true))
@@ -2279,6 +2292,20 @@ function DiagramMenu({ x, y, value, floating, onPick, onFloating, onClose }: { x
             {floating ? '✓' : ''}
           </span>
           <span className="menu-text">Floating window</span>
+        </button>
+        <hr />
+        <button
+          role="menuitemcheckbox"
+          aria-checked={roll}
+          onClick={() => {
+            onRoll(!roll)
+            onClose(true)
+          }}
+        >
+          <span className="menu-check" aria-hidden>
+            {roll ? '✓' : ''}
+          </span>
+          <span className="menu-text">Piano roll of the band</span>
         </button>
       </div>
     </>

@@ -2080,6 +2080,285 @@ svg.bar.repeat-close {
   opacity: 0.45;
 }
 
+/* ---------- piano roll: what the band's chords are, a keyboard across the top and time down the page ---------- */
+.chart-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  container-type: inline-size;
+}
+.chart-body > .chart-scroll {
+  min-width: 0;
+}
+.roll {
+  --gutter: 78px;
+  --bass-color: #e89f34;
+  flex: 0 0 44%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  border-left: 1px solid var(--line);
+  background: var(--pane);
+  color: var(--text);
+}
+/* no room for both: the roll has chord names of its own */
+@container (max-width: 819px) {
+  .with-roll > .chart-scroll {
+    display: none;
+  }
+  .roll {
+    flex: 1;
+    border-left: 0;
+    --gutter: 64px;
+  }
+}
+.roll-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px 6px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.roll-now {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  column-gap: 10px;
+  line-height: 17px;
+  font-size: 13px;
+}
+.roll-now > :only-child {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+.roll-now b {
+  grid-row: 1 / 3;
+  align-self: center;
+  font: 600 20px/1 var(--chord-font);
+  font-stretch: 90%;
+}
+.roll-now span {
+  grid-column: 2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.roll-now .roll-degrees {
+  color: var(--muted);
+}
+.roll-labels {
+  flex: none;
+}
+.roll-labels button {
+  white-space: nowrap;
+}
+.roll-bass {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.roll-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.roll-keys {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 62px;
+  padding-left: var(--gutter);
+  background: var(--pane);
+  border-bottom: 1px solid var(--line);
+}
+.roll-keys > div {
+  position: relative;
+  height: 100%;
+}
+.roll-keys i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: #fafafa;
+  border: 1px solid #a5a5a5;
+  border-top: 0;
+  border-left-width: 0;
+  border-radius: 0 0 3px 3px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  font: 10px/14px -apple-system, 'Segoe UI', sans-serif;
+  color: #666;
+}
+.roll-keys i.black {
+  height: 60%;
+  background: #222;
+  border-color: #222;
+}
+.roll-keys i.on {
+  background: var(--accent);
+  color: #fff;
+}
+.roll-keys i.bass-on {
+  background: var(--bass-color);
+}
+.roll-track {
+  position: relative;
+  margin-bottom: 40vh;
+}
+.roll-lanes,
+.roll-notes {
+  position: absolute;
+  inset: 0 0 0 var(--gutter);
+}
+.roll-lanes i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.roll-lanes i.black {
+  background: var(--row-alt);
+}
+[data-theme='light'] .roll-lanes i.black {
+  background: rgba(0, 0, 0, 0.045);
+}
+.roll-lanes i.c {
+  border-left: 1px solid var(--line);
+}
+.roll-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--muted);
+}
+.roll-bar.new-part {
+  border-top-width: 2px;
+}
+.roll-bar > i {
+  position: absolute;
+  left: var(--gutter);
+  right: 0;
+  border-top: 1px solid var(--line);
+  opacity: 0.6;
+}
+.roll-bar > b {
+  position: absolute;
+  left: 30px;
+  width: calc(var(--gutter) - 32px);
+  padding-top: 3px;
+  white-space: nowrap;
+  font: 600 16px/18px var(--chord-font);
+  font-stretch: 80%;
+}
+.roll-bar > b.small {
+  font-size: 13px;
+}
+.roll-bar > b.tiny {
+  font-size: 10px;
+  font-stretch: 75%;
+}
+.roll-from {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 40px;
+  padding: 4px 0 0 6px;
+  align-items: flex-start;
+  min-height: 0;
+  display: flex;
+  justify-content: flex-start;
+  line-height: 15px;
+  font-size: 10.5px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+}
+.roll-from:not(:disabled):hover {
+  color: var(--accent);
+}
+.roll-hit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.roll-hit span {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  background: color-mix(in srgb, var(--accent) 82%, #000);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 13px;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  text-shadow: 0 0 2px #000, 0 0 2px #000;
+}
+.roll-hit span.black {
+  background: color-mix(in srgb, var(--accent) 58%, #000);
+}
+.roll-hit:hover span {
+  filter: brightness(1.12);
+}
+.roll-hit.on span {
+  box-shadow: 0 0 0 1.5px var(--text);
+}
+.roll-low {
+  position: absolute;
+  border-radius: 3px;
+  background: var(--bass-color);
+  opacity: 0.85;
+}
+.roll-line {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 2px solid var(--danger);
+  pointer-events: none;
+}
+.roll-follow {
+  position: absolute;
+  z-index: 4;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
+}
+.chart-pane:has(.mobile-player) .roll-follow {
+  bottom: 96px;
+}
+@media print {
+  .roll {
+    display: none !important;
+  }
+  .chart-body,
+  .with-roll > .chart-scroll {
+    display: block !important;
+    container-type: normal;
+  }
+}
+
 /* ---------- player: transport on top, then labeled rows in named groups ---------- */
 .player {
   --label-w: 124px;
