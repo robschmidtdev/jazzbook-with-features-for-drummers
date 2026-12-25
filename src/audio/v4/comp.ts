@@ -410,6 +410,19 @@ export function rhythm(t: Timeline, s: PlaySettings, r: Rand, guitar: boolean, c
     taken.push(p)
     hits.push({ p, len: Math.min(family === 'ballad' ? 2.4 : 1.2, c.len), vel: soft(b), kind: 'chord', bar, span: i, push: early })
   })
+  // nor does one chord hang in the air for long, however many bars it is written for
+  if (s.comping !== 'long') {
+    const played = hits.map((h) => h.p).sort((a, b) => a - b)
+    let at = 0
+    let last = -Infinity
+    for (const u of units) {
+      while (at < played.length && played[at] <= u.p + 1) last = played[at++]
+      const b = u.bar
+      hint = spanAt(spans, u.p, hint)
+      if (b.trade || spans[hint].root < 0 || (closing && u.p >= closing.p)) last = u.p
+      else if (u.p - last > Math.max(4, Math.min(9, bpmOf(b) / 10)) * (s.comping === 'sparse' ? 1.5 : 1)) hits.push({ p: (last = u.p), len: 3.6, vel: soft(b), kind: 'chord', bar: b, span: hint, push: false })
+    }
+  }
   // long notes carry on over the bars the drums do not take
   hits.sort((a, b) => a.p - b.p || (a.kind === 'b' ? -1 : 1))
   // two hits almost together: keep the first
