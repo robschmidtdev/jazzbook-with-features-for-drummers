@@ -4,7 +4,7 @@
 //   nylon:   Meta Nylon Guitar (CC0)
 //   steel:   Meta Steel Guitar (CC0)
 //   archtop: Shinyguitar by Karoryfer Samples (CC0), pickup and microphone mixed
-//   brush:   Swirly Drums by Karoryfer Samples (CC0), brushes on a snare drum
+//   brush:   Big Rusty Drums by Karoryfer Samples (CC0), brushes on a 14 inch snare drum
 // Every note is trimmed to its attack, tuned, brought to the same loudness (the player sets the
 // dynamics) and encoded as VBR MP3; the guitars, the Rhodes and the brushes as mono.
 // Usage: bun scripts/build-samples-v4.ts [--force] [piano|rhodes|nylon|steel|archtop|brush]...
@@ -22,7 +22,7 @@ const GITHUB = 'https://raw.githubusercontent.com/sfzinstruments'
 const SALAMANDER = `${GITHUB}/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples`
 const JRHODES = `${GITHUB}/jlearman.jRhodes3d/4508215a0ec6613a2af19d6f4dc7b329e0e7bba0/jRhodes3d-mono`
 const SHINY = `${GITHUB}/karoryfer.shinyguitar/57243cca85277dbcc120ce17c6178032f93c80f3/Samples`
-const SWIRLY = `${GITHUB}/karoryfer.swirly-drums/c40dafe0011cb2e54c0c220ff0fa308a11fc60f5/Samples`
+const RUSTY = `${GITHUB}/karoryfer.big-rusty-drums/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/snare_14`
 const META = (g: string) => `https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-${g}-guitar-v1.0.1/meta-open-sound-meta-${g}-guitar-wav.zip`
 
 const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -246,19 +246,24 @@ for (let n = 0; n < SCRATCHES; n++) add('archtop', scratchId(n), async () => {
 })
 
 // ---------- brushes ----------
-/** the drum from above and a little of the wires below */
-async function brush(path: string, wires: number): Promise<Audio> {
-  const top = read(await download(`${SWIRLY}/${path}_top.wav`, `${path}_top.wav`))
-  const bottom = read(await download(`${SWIRLY}/${path}_btm.wav`, `${path}_btm.wav`))
-  return [0, 1].map((c) => top[c].map((x, i) => x + (bottom[c][i] ?? 0) * wires)) as Audio
+/** the microphones of one stroke together, toned like the brushes on trio records: wires and air, little of the drum's own ring */
+async function brush(mics: Record<string, number>, name: (mic: string) => string, tone: string): Promise<Audio> {
+  const files = await Promise.all(Object.keys(mics).map((m) => download(`${RUSTY}/${name(m)}`, `rusty/${name(m)}`)))
+  const gains = Object.values(mics).map((g, i) => `[${i}:a]aformat=channel_layouts=stereo:sample_rates=${RATE},volume=${g}[m${i}]`)
+  const mix = `${gains.join(';')};${files.map((_, i) => `[m${i}]`).join('')}amix=inputs=${files.length}:normalize=0,${tone}[out]`
+  const wav = `${CACHE}/${name('mix').replace(/\W/g, '_')}.wav`
+  run('ffmpeg', ['-v', 'error', '-y', ...files.flatMap((f) => ['-i', f]), '-filter_complex', mix, '-map', '[out]', '-c:a', 'pcm_f32le', wav])
+  return read(wav)
 }
+const STIR_TONE = 'highpass=f=180,equalizer=f=1500:t=q:w=0.9:g=-3,equalizer=f=4500:t=q:w=0.6:g=4,treble=f=7000:t=q:w=0.7:g=6'
+const TAP_TONE = 'highpass=f=90,equalizer=f=3500:t=q:w=0.6:g=3,treble=f=6000:t=q:w=0.6:g=12,treble=f=10000:t=q:w=0.7:g=4'
 for (let t = 0; t < STIRS.takes; t++) add('brush', stirId(t), async () => {
-  const name = `snare_stir/stir_dl2_rr${t + 1}.wav`
-  const a = read(await download(`${SWIRLY}/${name}`, name)).map((x) => x.slice(RATE)) as Audio
-  write(trim(a, 60, STIRS.seconds, 0.1), stirId(t), -30, { mono: true, loud: STIRS.seconds })
+  const a = await brush({ top: 1, oh: 0.7 }, (m) => `bstir/${m}/sn_stir_dl2_rr${t + 1}.wav`, STIR_TONE)
+  write(trim(a.map((x) => x.slice(RATE)) as Audio, 60, STIRS.seconds, 0.1), stirId(t), -30, { mono: true, loud: STIRS.seconds })
 })
 for (let l = 0; l < TAPS.layers; l++) for (let t = 0; t < TAPS.takes; t++) add('brush', tapId(l, t), async () => {
-  write(trim(await brush(`snare_main/snare_hit_vl${[2, 5, 8][l]}_rr${t + 1}`, 0.5), 30, 0.7, 0.3), tapId(l, t), -26, { mono: true, loud: 0.1 })
+  const a = await brush({ oh: 1, top: 0.6, btm: 0.5 }, (m) => `brush/${m}/sn_b_vl${[2, 4, 6, 8][l]}_rr${t + 1}.flac`, TAP_TONE)
+  write(trim(a, 30, 0.7, 0.3), tapId(l, t), -26, { mono: true, loud: 0.1 })
 })
 
 const queue = [...jobs]

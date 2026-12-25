@@ -22,8 +22,8 @@ export const ARCHTOP = { keys: [40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 69, 72, 
 export const SCRATCHES = 4
 
 /** brushes: six seconds each of stirring the snare, shaped into strokes as they are played, and taps from soft to hard */
-export const STIRS = { takes: 3, seconds: 6 }
-export const TAPS = { layers: 3, takes: 4 }
+export const STIRS = { takes: 4, seconds: 6 }
+export const TAPS = { layers: 4, takes: 4 }
 
 export const pianoId = (key: number, layer: number) => `v4/piano/${key}-${layer}`
 export const rhodesId = (key: number, layer: number) => `v4/rhodes/${key}-${layer}`

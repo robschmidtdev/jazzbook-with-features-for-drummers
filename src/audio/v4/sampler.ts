@@ -64,7 +64,7 @@ export function choose(events: Ev[]): Set<string> {
   for (const e of events) {
     if (e.kind === 'drum' && !e.click && (e.drum === 'brush' || e.drum === 'brushTap')) {
       const n = next(e.drum)
-      e.sample = e.drum === 'brush' ? stirId(n % STIRS.takes) : tapId(Math.min(TAPS.layers - 1, layerOf(e.vel, [0.24, 0.42])), n % TAPS.takes)
+      e.sample = e.drum === 'brush' ? stirId(n % STIRS.takes) : tapId(Math.min(TAPS.layers - 1, layerOf(e.vel, [0.2, 0.32, 0.46])), n % TAPS.takes)
       ids.add(e.sample)
       continue
     }
@@ -241,22 +241,30 @@ export function trigger(ctx: BaseAudioContext, m: Mixer, e: Ev & Touch, at: numb
     const src = ctx.createBufferSource()
     src.buffer = buf
     const g = ctx.createGain()
-    src.connect(g).connect(m.in.drums)
+    src.connect(g)
     if (e.drum === 'brushTap') {
+      g.connect(m.in.drums)
       g.gain.value = 1.2 * e.vel ** 1.4
       src.start(at)
       return
     }
-    // a sweep: it leans into the beat and thins out as the hand comes round, under the next one
+    // a sweep: the brush never leaves the head, so each one swells out of the last and sinks into the
+    // next, and the hand goes across the drum and back
     const len = e.sweep ?? 0.5
     const peak = 0.72 * e.vel ** 1.4
-    const from = Math.max(at - 0.06, ctx.currentTime)
-    g.gain.setValueAtTime(0.0001, from)
-    g.gain.linearRampToValueAtTime(peak, at + len * 0.16)
-    g.gain.linearRampToValueAtTime(peak * 0.45, at + len * 0.6)
-    g.gain.linearRampToValueAtTime(0, at + len * 1.12)
-    src.start(from, (at * 1.7) % Math.max(0.1, buf.duration - len * 1.3))
-    src.stop(at + len * 1.15)
+    const from = Math.max(at - len * 0.2, ctx.currentTime)
+    g.gain.setValueAtTime(0, from)
+    g.gain.linearRampToValueAtTime(peak * 0.4, Math.max(at, from + 0.01))
+    g.gain.linearRampToValueAtTime(peak, at + len * 0.38)
+    g.gain.linearRampToValueAtTime(peak * 0.4, at + len * 0.85)
+    g.gain.linearRampToValueAtTime(0, at + len * 1.15)
+    const pan = ctx.createStereoPanner()
+    pan.pan.setValueAtTime(-0.22, from)
+    pan.pan.linearRampToValueAtTime(0.22, at + len * 0.5)
+    pan.pan.linearRampToValueAtTime(-0.22, at + len * 1.15)
+    g.connect(pan).connect(m.in.drums)
+    src.start(from, (at * 1.7) % Math.max(0.1, buf.duration - len * 1.4))
+    src.stop(at + len * 1.2)
     return
   }
   const buf = v3.ready(ctx, e.sample)

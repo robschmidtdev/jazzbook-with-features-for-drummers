@@ -88,7 +88,7 @@ The Vite dev server also serves the functions in [api/](api/). To test sign-in, 
   - Electric piano: [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeff Learman ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), a 1977 Rhodes Mark I.
   - Nylon and steel-string guitar: [Meta Nylon Guitar and Meta Steel Guitar](https://github.com/facebookincubator/Meta-open-sound) (CC0).
   - Archtop guitar: [Shinyguitar](https://github.com/sfzinstruments/karoryfer.shinyguitar) by Karoryfer Samples (CC0).
-  - Brushes: [Swirly Drums](https://github.com/sfzinstruments/karoryfer.swirly-drums) by Karoryfer Samples (CC0).
+  - Brushes: [Big Rusty Drums](https://github.com/sfzinstruments/karoryfer.big-rusty-drums) by Karoryfer Samples (CC0).
 - Other instruments: MusyngKite soundfont (CC BY-SA 3.0), rendered by [gleitz/midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts). The derived samples in `public/samples` keep that license.
 - Drums and percussion: [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios and Karoryfer Samples (CC0). The Beep click and the brushes of comp-v1 to comp-v3 are synthesized.
 - Count-in sticks: [Drumsticks small room](https://freesound.org/people/voxlab/sounds/653344/) takes 1, 2, 6, 7 and 8 by voxlab on Freesound (CC0).

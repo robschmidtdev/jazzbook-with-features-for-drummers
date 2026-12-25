@@ -195,10 +195,12 @@ export function playDrums(t: Timeline, piano: Hit[], bass: BassNote[], brushes: 
       const sweep = (i: number, vel: number, len = 1) => out.push({ p: u.p + i, drum: 'brush', vel: Math.max(0.04, vel * quiet(b) + bell(r) * 0.03), bar: b, sweep: len })
       if (brushes && g !== 'swing') {
         for (let i = 0; i < u.n; i++) {
-          // round and round: a circle a beat, a little push on two and four
-          sweep(i, i % 2 ? 0.6 : 0.5)
-          if (i % 2) hit(i, 'brushTap', 0.32 + 0.1 * b.energy)
-          if (r() < 0.3 + 0.3 * b.energy) hit(i + 0.5, 'brushTap', 0.15 + 0.08 * r())
+          // one hand goes round, well under the other, which plays the time on the snare: a tap on
+          // two and four, a softer one between them, and a skip into the next beat now and then
+          const back = i % 2 === 1
+          sweep(i, back ? 0.32 : 0.28)
+          hit(i, 'brushTap', back ? 0.36 + 0.1 * b.energy : 0.21 + 0.05 * b.energy)
+          if (back && r() < 0.45 + 0.4 * b.energy) hit(i + 0.5, 'brushTap', 0.15 + 0.05 * b.energy)
         }
         if (u.n !== 3) for (let i = 1; i < u.n; i += 2) hit(i, 'hatFoot', 0.24)
         if (r() < 0.5) hit(0, 'kick', 0.16)
@@ -212,7 +214,7 @@ export function playDrums(t: Timeline, piano: Hit[], bass: BassNote[], brushes: 
       const riding = !(g === 'two' && lightTwo) || b.energy > 0.55
       const cym: Drum = brushes ? 'brushTap' : riding ? 'ride' : 'hat'
       const level = brushes ? 0.42 : riding ? 0.43 : 0.39
-      if (brushes) for (let i = 0; i < u.n; i += 2) sweep(i, 0.36, 2)
+      if (brushes) for (let i = 0; i < u.n; i += 2) sweep(i, 0.26, 2)
       for (let i = 0; i < u.n; i++) {
         if (i >= fillAt) break
         const back = waltz ? i === 1 : i % 2 === 1
