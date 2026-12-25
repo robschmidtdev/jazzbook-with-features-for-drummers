@@ -1,5 +1,11 @@
 {
   "functions": {
     "api/forum-chart.ts": { "maxDuration": 60 }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/samples/:set(piano|epiano|guitar)/:file",
+      "destination": "https://cdn.jsdelivr.net/gh/ytkimirti/jazzbook@039f0b8791bde850f789bc92abc88793302efd4d/public/samples/:set/:file"
+    }
+  ]
 }

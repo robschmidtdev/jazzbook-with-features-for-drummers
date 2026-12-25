@@ -48,6 +48,8 @@ export function choose(events: Ev[]): Set<string> {
 // ---------- recordings ----------
 const buffers = new Map<string, AudioBuffer>()
 const waiting = new Map<string, Promise<AudioBuffer | null>>()
+/** recordings the server no longer has: this tab runs an older version than the one that is out */
+const gone = new Set<string>()
 let fetching = 0
 export const isFetching = () => fetching > 0
 
@@ -61,6 +63,7 @@ async function get(ctx: BaseAudioContext, id: string): Promise<AudioBuffer | nul
       fetching++
       try {
         const res = await fetch(`/samples/${id}.mp3`)
+        if (res.status === 404) gone.add(id)
         if (!res.ok) return null
         const buf = await ctx.decodeAudioData(await res.arrayBuffer())
         buffers.set(key, buf)
@@ -77,7 +80,7 @@ async function get(ctx: BaseAudioContext, id: string): Promise<AudioBuffer | nul
   return p
 }
 
-export interface LoadResult { missing: number; total: number }
+export interface LoadResult { missing: number; total: number; gone: boolean }
 export async function load(ctx: BaseAudioContext, ids: Iterable<string>, onProgress?: (p: number) => void): Promise<LoadResult> {
   const list = [...ids]
   let [done, missing, i] = [0, 0, 0]
@@ -88,7 +91,7 @@ export async function load(ctx: BaseAudioContext, ids: Iterable<string>, onProgr
       onProgress?.(++done / list.length)
     }
   }))
-  return { missing, total: list.length }
+  return { missing, total: list.length, gone: missing > 0 && list.some((id) => gone.has(id)) }
 }
 export const ready = (ctx: BaseAudioContext, id: string | undefined) => (id ? buffers.get(`${ctx.sampleRate}/${id}`) : undefined)
 

@@ -224,6 +224,8 @@ export class Player {
   settings: PlaySettings = DEFAULT_SETTINGS
   private listeners = new Set<PlayerListener>()
   private errorListeners = new Set<(msg: string) => void>()
+  /** recordings are gone from the server; resolves to true when the page is reloading for the new version (lib/update.ts) */
+  onGone: (() => Promise<boolean>) | null = null
   private take: Take | null = null
   private token = 0
   private timer: ReturnType<typeof setInterval> | null = null
@@ -314,11 +316,13 @@ export class Player {
     // a recording must not wait for sounds later on: fetch what the next blocks could need as well
     if (preloadAll && perf.nextPass !== undefined) for (const id of choose(this.more(perf.nextPass).events)) ids.add(id)
     this.emit()
-    const { missing, total } = await load(ctx, ids, (p) => {
+    const { missing, total, gone } = await load(ctx, ids, (p) => {
       if (token !== this.token) return
       this.loaded = p
       this.emit()
     })
+    if (token !== this.token) return
+    if (gone && (await this.onGone?.())) return
     if (token !== this.token) return
     if (total && missing === total) {
       this.stop()
