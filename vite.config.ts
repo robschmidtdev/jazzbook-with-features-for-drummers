@@ -23,14 +23,20 @@ function privacyPage(): Plugin {
 
 const samples = readdirSync('public/samples', { recursive: true, encoding: 'utf8' })
   .filter(file => file.endsWith('.mp3')).sort().map(file => `/samples/${file}`)
-const revision = createHash('sha256')
-for (const path of samples) revision.update(path).update(readFileSync(`public${path}`))
-const sampleCache = `jazz-sounds-${revision.digest('hex').slice(0, 16)}`
+function cacheOf(name: string, paths: string[]) {
+  const revision = createHash('sha256')
+  for (const path of paths) revision.update(path).update(readFileSync(`public${path}`))
+  return `${name}-${revision.digest('hex').slice(0, 16)}`
+}
+// comp-v4's recordings have a cache of their own: whoever has the others keeps them
+const sampleCache = cacheOf('jazz-sounds', samples.filter(path => !path.startsWith('/samples/v4/')))
+const sampleCacheV4 = cacheOf('jazz-sounds-v4', samples.filter(path => path.startsWith('/samples/v4/')))
 
 export default defineConfig({
   define: {
     __SAMPLES__: JSON.stringify(samples),
     __SAMPLE_CACHE__: JSON.stringify(sampleCache),
+    __SAMPLE_CACHE_V4__: JSON.stringify(sampleCacheV4),
   },
   plugins: [
     react(),
@@ -63,6 +69,11 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/samples\//, /^\/data\//, /^\/api\//, /^\/privacy/],
         runtimeCaching: [
+          {
+            urlPattern: /\/samples\/v4\/.*\.mp3$/,
+            handler: 'CacheFirst',
+            options: { cacheName: sampleCacheV4 },
+          },
           {
             urlPattern: /\/samples\/.*\.mp3$/,
             handler: 'CacheFirst',

@@ -406,6 +406,8 @@ export function rhythm(t: Timeline, s: PlaySettings, r: Rand, guitar: boolean, c
   for (const h of hits) {
     const q = clean[clean.length - 1]
     if (q && h.p - q.p < 0.12 && (h.kind === 'chord') === (q.kind === 'chord')) continue
+    // keys do not chatter: only a strumming hand plays chords a sixteenth apart
+    if (q && !guitar && h.kind === 'chord' && q.kind === 'chord' && h.p - q.p < 0.3 && h.bar.groove !== 'reggae') continue
     clean.push(h)
   }
   if (closing) clean.push({ p: closing.p, len: 4, vel: 0.5, kind: 'chord', bar: t.bars[t.bars.length - 1], span: spans.length, push: false, roll: 0.022 })

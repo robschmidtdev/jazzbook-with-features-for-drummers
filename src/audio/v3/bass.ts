@@ -6,7 +6,7 @@ import { bell, bpmOf, type Rand } from './feel'
 import { spanAt, type Bar, type Span, type Timeline, type Unit } from './form'
 import { LINES, WALK_INTO, WALK_RANGE, WALK_STEP, WALK_TONES, WALK_TURN } from './learned'
 
-type Job =
+export type Job =
   | 'root' // the bass note of the chord
   | 'next' // the next chord's, played early
   | 'fifth'
@@ -41,9 +41,9 @@ const RANGE = WALK_RANGE.map((_, i) => -Math.log(([-3, -2, -1, 0, 1, 2, 3].reduc
 const RANGE_MIN = Math.min(...RANGE)
 
 /** rhythm of one unit: position, length, job, velocity, chance; t: position counted in triplets, not swung */
-type Fig = [at: number, len: number, job: Job, vel: number, chance?: number, raw?: 1][]
+export type Fig = [at: number, len: number, job: Job, vel: number, chance?: number, raw?: 1][]
 
-function figure(u: Unit, r: Rand, spans: Span[], hint: number): Fig {
+export function figure(u: Unit, r: Rand, spans: Span[], hint: number): Fig {
   const b = u.bar
   const e = b.energy
   const bpm = bpmOf(b)
@@ -194,14 +194,14 @@ const HI = 53
 
 interface Beam { cost: number; midi: number; dir: number; slot: number; prev: Beam | null }
 
-export function playBass(t: Timeline, r: Rand, closing: Span | null): BassNote[] {
+export function playBass(t: Timeline, r: Rand, closing: Span | null, figureOf = figure): BassNote[] {
   const { spans } = t
   const slots: Slot[] = []
   let hint = 0
   for (const u of t.units) {
     if (u.bar.trade || (closing && u.p >= closing.p)) continue
     hint = spanAt(spans, u.p, hint)
-    const f = figure(u, r, spans, hint)
+    const f = figureOf(u, r, spans, hint)
     const own: Slot[] = []
     for (const [at, len, job, vel, chance, raw] of f) {
       if (chance !== undefined && chance < 1 && r() > chance) continue

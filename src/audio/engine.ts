@@ -1,9 +1,10 @@
-// Three bands behind one front: the app only talks to this file, and the listener picks who plays.
+// Four bands behind one front: the app only talks to this file, and the listener picks who plays.
 import type { Song } from '../lib/ireal'
 import * as v1 from './engineV1'
 import type { PlaySettings } from './engineV1'
 import * as v2 from './v2/engine'
 import * as v3 from './v3/engine'
+import * as v4 from './v4/engine'
 
 export {
   barPosition, countInClick, DEFAULT_SETTINGS, effectiveTempo, formOrder, INSTRUMENTS, makeLoop, MAX_PRACTICE_TEMPO, MIN_PRACTICE_TEMPO,
@@ -11,7 +12,7 @@ export {
 } from './engineV1'
 export type { Performance, PlayerListener, PlaySettings, SampleLoop, Visual } from './engineV1'
 
-export const COMPS = ['comp-v1', 'comp-v2', 'comp-v3'] as const
+export const COMPS = ['comp-v1', 'comp-v2', 'comp-v3', 'comp-v4'] as const
 export type Comp = (typeof COMPS)[number]
 const KEY = 'jazzbook-comp'
 const known = (x: unknown): x is Comp => COMPS.includes(x as Comp)
@@ -37,10 +38,16 @@ function firstComp(): Comp {
 
 let comp = firstComp()
 type Engine = typeof v1
-const engines: Record<Comp, Engine> = { 'comp-v1': v1, 'comp-v2': v2 as unknown as Engine, 'comp-v3': v3 as unknown as Engine }
+const engines: Record<Comp, Engine> = { 'comp-v1': v1, 'comp-v2': v2 as unknown as Engine, 'comp-v3': v3 as unknown as Engine, 'comp-v4': v4 as unknown as Engine }
 const engine = () => engines[comp]
 
 export const currentComp = () => comp
+const onChange = new Set<() => void>()
+/** hear about a new band being picked */
+export function onComp(fn: () => void) {
+  onChange.add(fn)
+  return () => void onChange.delete(fn)
+}
 
 export const buildPerformance: Engine['buildPerformance'] = (...a) => engine().buildPerformance(...a)
 export const renderWav: Engine['renderWav'] = (...a) => engine().renderWav(...a)
@@ -81,6 +88,7 @@ export function setComp(next: Comp) {
   } catch {
     // private window
   }
+  for (const f of onChange) f()
   if (playing && song) takeOver(song, settings, at)
 }
 

@@ -1,7 +1,7 @@
 // Puts the band together: the timeline, the players, the ending, the count-in and the clicks, as
 // events in seconds.
 import type { Song } from '../../lib/ireal'
-import { playBass, type BassNote } from '../v3/bass'
+import { playBass, type BassNote } from './bass'
 import { playChords, playPad, rhythm, voice, type ChordNote } from './comp'
 import { playDrums } from './drummer'
 import { clickDrum } from '../drums'
@@ -119,16 +119,19 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
     for (const n of playPad(t, pad, rand(6), closing)) note(n, 'pad', pad, 0, 0, r)
   }
   const bass = instrumentOf(s, style, 'bass')
+  const line = playBass(t, rand(7), closing)
   if (bass) {
     const r = rand(8)
-    for (const n of playBass(t, rand(7), closing)) note(n, 'bass', bass, 0.002, 0.005, r)
+    for (const n of line) note(n, 'bass', bass, 0.002, 0.005, r)
   }
   if (s.instruments.drums !== 'off') {
     const r = rand(10)
-    for (const d of playDrums(t, hits, !!style.brushes, rand(9), closing)) {
+    for (const d of playDrums(t, hits, line, !!style.brushes, rand(9), closing)) {
       const back = d.drum === 'snare' && (d.bar.groove === 'soul' || d.bar.groove === 'rnb') ? 0.009 : 0
       const at = time(d.p, d.raw) + back + (d.delay ?? 0) + bell(r) * (d.drum === 'ride' || d.drum === 'hat' ? 0.0025 : 0.004)
-      events.push({ time: Math.max(0, at), kind: 'drum', drum: d.drum, vel: d.vel })
+      const e: Ev & Touch = { time: Math.max(0, at), kind: 'drum', drum: d.drum, vel: d.vel }
+      if (d.sweep) e.sweep = time(d.p + d.sweep) - time(d.p)
+      events.push(e)
     }
   }
   events.sort((a, b) => a.time - b.time)

@@ -4,6 +4,7 @@ import { buildPerformance, COMPS, currentComp, DEFAULT_SETTINGS, player, setComp
 import * as v1 from './engineV1'
 import * as v2 from './v2/engine'
 import * as v3 from './v3/engine'
+import * as v4 from './v4/engine'
 
 const song: Song = { id: 't', title: 'T', composer: '', style: '', key: 'C', transpose: 0, music: '[*AT44C^7   |A-7   |D-7   |G7   Z', groove: '', bpm: 0, repeats: 0 }
 const settings = { ...DEFAULT_SETTINGS, repeats: 2 }
@@ -41,9 +42,11 @@ test('listeners hear every band', () => {
   emit(v1.player)
   emit(v2.player)
   emit(v3.player)
+  emit(v4.player)
   off()
   emit(v1.player)
   emit(v2.player)
   emit(v3.player)
-  expect(heard).toBe(3)
+  emit(v4.player)
+  expect(heard).toBe(4)
 })

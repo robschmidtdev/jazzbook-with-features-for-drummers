@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react'
-import { fetchingSounds, player } from '../audio/engine'
+import { currentComp, fetchingSounds, onComp, player, type Comp } from '../audio/engine'
 
 declare const __SAMPLES__: string[]
 declare const __SAMPLE_CACHE__: string
+declare const __SAMPLE_CACHE_V4__: string
+
+/** comp-v4 brought recordings of its own, in a cache of their own; only its listeners need them */
+const V4 = '/samples/v4/'
+const REPLACED = /^\/samples\/(piano|epiano|guitar)\//
+const soundsFor = (comp: Comp) => __SAMPLES__.filter((url) => (comp === 'comp-v4' ? !REPLACED.test(url) : !url.startsWith(V4)))
 
 // One low-priority request at a time, via the same CacheFirst route the player
 // uses. No install-time audio requests, and no competing queue during playback.
@@ -13,10 +19,10 @@ async function warmSounds(signal: AbortSignal) {
   if (signal.aborted || !('caches' in window)) return
   // recordings kept by earlier versions, under the names they used: nothing reads them any more
   for (const name of await caches.keys())
-    if (name === 'samples' || (name.startsWith('jazz-sounds-') && name !== __SAMPLE_CACHE__)) await caches.delete(name)
-  const cache = await caches.open(__SAMPLE_CACHE__)
-  const saved = new Set((await cache.keys()).map(req => new URL(req.url).pathname))
-  for (const url of __SAMPLES__) {
+    if (name === 'samples' || (name.startsWith('jazz-sounds-') && name !== __SAMPLE_CACHE__ && name !== __SAMPLE_CACHE_V4__)) await caches.delete(name)
+  const saved = new Set<string>()
+  for (const name of [__SAMPLE_CACHE__, __SAMPLE_CACHE_V4__]) for (const req of await (await caches.open(name)).keys()) saved.add(new URL(req.url).pathname)
+  for (const url of soundsFor(currentComp())) {
     if (saved.has(url)) continue
     while (!signal.aborted && (fetchingSounds() || player.loading)) await pause(500)
     if (signal.aborted) return
@@ -32,11 +38,22 @@ export function SoundProgress() {
   useEffect(() => player.subscribe((_, __, loading) => setLoaded(loading ? player.loaded : null)), [])
   useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
-    const controller = new AbortController()
-    const timer = window.setTimeout(() => {
-      void warmSounds(controller.signal).catch(() => { /* Online playback still works without storage. */ })
-    }, 2500)
+    let controller = new AbortController()
+    let timer = 0
+    const start = () => {
+      window.clearTimeout(timer)
+      controller.abort()
+      controller = new AbortController()
+      const { signal } = controller
+      timer = window.setTimeout(() => {
+        void warmSounds(signal).catch(() => { /* Online playback still works without storage. */ })
+      }, 2500)
+    }
+    start()
+    // another band, other recordings
+    const off = onComp(start)
     return () => {
+      off()
       window.clearTimeout(timer)
       controller.abort()
     }

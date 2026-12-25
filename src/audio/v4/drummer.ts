@@ -1,14 +1,15 @@
 // The drummer. Swing is improvised around the ride: which off-beats sound is drawn from bars of real
 // trio drummers, the left hand and foot answer the piano, and fills lead into new sections. Other
-// grooves are written patterns with small changes. Velocities are kept low: the drums carry the
-// time from behind the band.
+// grooves are written patterns that grow over a phrase, with the kick on the bass player's notes.
+// Velocities are kept low: the drums carry the time from behind the band.
 import type { Drum } from '../drums'
 import { bell, bpmOf, pick, weighted, type Rand } from '../v3/feel'
 import type { Bar, Groove, Span, Timeline, Unit } from '../v3/form'
+import type { BassNote } from './bass'
 import type { Hit } from './comp'
 import { OFFBEATS } from '../v3/learned'
 
-export interface DrumHit { p: number; drum: Drum; vel: number; bar: Bar; raw?: boolean; delay?: number }
+export interface DrumHit { p: number; drum: Drum; vel: number; bar: Bar; raw?: boolean; delay?: number; /** how long a brush sweeps, in pulses */ sweep?: number }
 
 interface Beat { grid: 2 | 3 | 4; rows: Partial<Record<Drum, string>>; min?: number; max?: number }
 const B = (grid: 2 | 3 | 4, rows: Partial<Record<Drum, string>>, min = 0, max = 1): Beat => ({ grid, min, max, rows: Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v.replace(/[ |]/g, '')])) })
@@ -19,66 +20,111 @@ const BEATS: Partial<Record<Groove, Beat[]>> = {
     B(2, { hat: '42 32 42 33', kick: '4. .3 4. .3', rim: '5. .5 .. 5. | .. 5. .5 ..', hatFoot: '.. 3. .. 3.' }, 0, 0.6),
     B(2, { shaker: '53 43 53 43', kick: '4. .3 4. .3', rim: '.. 5. .5 .. | 5. .5 .. 5.', hatFoot: '.. 3. .. 3.' }),
     B(2, { ride: '43 33 43 34', kick: '5. .3 5. .4', rim: '5. .5 .. 5. | .. 5. .. .5', hatFoot: '.. 4. .. 4.' }, 0.62),
+    B(2, { hat: '42 33 42 32', kick: '4. .3 4. .3', rim: '5. .5 .5 .. | .. 5. .5 .5', hatFoot: '.. 3. .. 3.' }),
+    B(2, { brushTap: '42 34 42 34', kick: '4. .3 4. .3', rim: '.. .5 .. 5. | .. 5. .5 ..', hatFoot: '.. 3. .. 3.' }, 0, 0.55),
   ],
   samba: [
     B(2, { shaker: '64 45 64 45', kick: '3. .3 6. .3', rim: '5. 4. 55 .4 | .4 .5 5. 4.', hatFoot: '.. 3. .. 3.' }),
     B(2, { hat: '53 35 53 35', kick: '3. .3 6. .3', ghost: '54 33 54 53 | 33 54 53 35', hatFoot: '.. 3. .. 3.', tom: '.. .. 4. ..' }, 0.5),
     B(2, { ride: '53 45 53 45', kick: '4. .3 6. .4', rim: '5. 4. 55 .4 | .4 .5 5. 4.', tambourine: '.. .4 .. .4' }, 0.68),
+    B(2, { shaker: '64 45 64 45', kick: '3. .3 6. .3', tambourine: '4. 34 .4 3. | .4 3. 43 .4', rim: '.. 5. .5 .. | 5. .5 .. 5.', hatFoot: '.. 3. .. 3.' }),
   ],
   latin: [
     B(2, { rim: '.4 4. 4. 44 | 5. 4. 44 .4', kick: '.. .4 .. 3.', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 55', congaLow: '.. .. .. .. | .. .. .5 ..', hatFoot: '.. 3. .. 3.' }),
     B(2, { rideBell: '.4 5. 4. 44 | 5. 4. 45 .4', kick: '.. .5 .. 4.', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 65', congaLow: '.. .. .. .. | .. .. .6 ..', clave: '.. 4. 4. .. | 4. .4 .. 4.', hatFoot: '.. 4. .. 4.' }, 0.55),
+    B(2, { hat: '42 32 42 32', rim: '.. 5. .. 5. | .. 5. .5 ..', congaSlap: '.. 5. .. .. | .. 5. .4 ..', congaHigh: '.. .. .. 55', congaLow: '.. .. .. .. | .. .. .5 ..', kick: '.. .4 .. 3.' }, 0, 0.6),
+    B(2, { cowbell: '5. 43 5. 43', clave: '.. 4. 4. .. | 4. .4 .. 4.', congaSlap: '.. 5. .. ..', congaHigh: '.3 .. .3 55', congaLow: '.. .. .. .. | .. .. .6 ..', kick: '.. .5 .. 4.', hatFoot: '.. 4. .. 4.' }, 0.62),
   ],
   montuno: [
     B(2, { clave: '.. 5. 5. .. | 5. .5 .. 5.', shaker: '42 32 42 32', bongo: '43 33 43 53', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 55', congaLow: '.. .. .. .. | .. .. .5 ..' }),
     B(2, { clave: '.. 5. 5. .. | 5. .5 .. 5.', cowbell: '5. 43 5. 43', shaker: '42 32 42 32', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 65', congaLow: '.. .. .. .. | .. .. .6 ..', kick: '.. .4 .. 3.' }, 0.55),
+    B(2, { clave: '.. 5. 5. .. | 5. .5 .. 5.', guiro: '5. 33 5. 33', bongo: '43 33 43 53 | 43 34 43 55', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 55', kick: '.. .3 .. 3.' }),
   ],
-  chacha: [B(2, { cowbell: '5. 4. 5. 4.', guiro: '5. 33 5. 33', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 55', kick: '4. .. .. 3.' }), B(2, { cowbell: '5. 4. 5. 4.', guiro: '5. 33 5. 33', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 55', congaLow: '.. .. .5 ..', rim: '.. .. .. .. | .. .. .. 44', kick: '4. .. .. 4.' }, 0.5)],
-  bolero: [B(2, { shaker: '42 32 42 32', bongo: '52 33 42 43', congaHigh: '.. .. .. 45', kick: '3. .. .. ..' }), B(2, { shaker: '43 33 43 33', bongo: '53 33 43 43', congaHigh: '.. .. .. 55', congaLow: '.. .. 4. ..', rim: '.. .. .. .. | .. .. 4. ..', kick: '4. .. 2. ..' }, 0.5)],
+  chacha: [
+    B(2, { cowbell: '5. 4. 5. 4.', guiro: '5. 33 5. 33', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 55', kick: '4. .. .. 3.' }), B(2, { cowbell: '5. 4. 5. 4.', guiro: '5. 33 5. 33', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 55', congaLow: '.. .. .5 ..', rim: '.. .. .. .. | .. .. .. 44', kick: '4. .. .. 4.' }, 0.5),
+    B(2, { cowbell: '5. 4. 5. 4.', shaker: '42 32 42 32', bongo: '43 33 43 45', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 55', kick: '4. .. .. 3.' }),
+  ],
+  bolero: [
+    B(2, { shaker: '42 32 42 32', bongo: '52 33 42 43', congaHigh: '.. .. .. 45', kick: '3. .. .. ..' }), B(2, { shaker: '43 33 43 33', bongo: '53 33 43 43', congaHigh: '.. .. .. 55', congaLow: '.. .. 4. ..', rim: '.. .. .. .. | .. .. 4. ..', kick: '4. .. 2. ..' }, 0.5),
+    B(2, { bongo: '52 33 42 43 | 52 33 43 55', brushTap: '3. 32 3. 32', congaHigh: '.. .. .. 45', kick: '3. .. 2. ..' }),
+  ],
   even8: [
     B(2, { ride: '42 43 34 42', hatFoot: '.. 4. .. 4.', kick: '3. .. .3 .. | .. .3 .. ..', rim: '.. .. .. 4. | .. .4 .. ..' }),
     B(2, { ride: '53 34 43 53 | 43 53 34 43', hatFoot: '.. 4. .. 4.', kick: '4. .3 .. .. | .3 .. 4. ..', ghost: '.. .4 .. 3. | .. .. .4 .3' }, 0.52),
     B(2, { ride: '63 45 53 64', hatFoot: '.. 5. .. 5.', kick: '5. .. .4 .. | .. .4 .. .4', snare: '.. .. .4 .. | .. .4 .. ..', ghost: '.. .3 .. 33' }, 0.7),
+    B(2, { ride: '43 34 43 43 | 34 43 43 34', hatFoot: '.. 4. .. 4.', kick: '3. .. .. .3 | .. 3. .. ..', rim: '.. .4 .. .. | .. .. 4. .4' }, 0, 0.6),
+    B(2, { rideBell: '3. .3 .3 .. | 3. .3 .. 3.', hat: '32 23 32 32', kick: '4. .3 .. 3. | .. .3 4. ..', rim: '.. .. .. 4. | .. .. .. 4.', ghost: '.. .3 .. .. | .3 .. .. .3' }, 0.45),
   ],
   smooth: [
     B(4, { shaker: '4232 4232 4232 4232', kick: '6... .... ..5. .... | 6... ...4 ..5. ....', rim: '.... 5... .... 5...' }, 0, 0.55),
     B(4, { hat: '4232 4232 4232 4233', kick: '6... ...4 ..5. ....', snare: '.... 5... .... 5...', ghost: '.... ...2 .2.. ..2.' }, 0.45),
+    B(4, { hat: '4.32 4.32 4.32 4.32', shaker: '3232 3232 3232 3232', kick: '6... .... .4.. ..4. | 6... ..4. ..5. ....', rim: '.... 5... .... 5..3' }),
+    B(4, { ride: '4.3. 4.32 4.3. 4.32', kick: '6... ...4 ..5. .... | 6... .... .45. ....', snare: '.... 5... .... 5...', ghost: '.... ...2 .2.. ...2' }, 0.62),
   ],
   rnb: [
     B(4, { hat: '4.32 4.3. 4.32 4.3.', kick: '7... ...4 .5.. .... | 7... .... ..5. ...4', rim: '.... 6... .... 6...' }, 0, 0.55),
     B(4, { hat: '4232 4.32 4232 4.33', kick: '7... ...4 .5.. ....', snare: '.... 5... .... 5...', ghost: '.... ...2 ..2. .2..' }, 0.45),
+    B(4, { hat: '4.3. 4.32 4.3. 4.32', kick: '7... ..4. ...4 .... | 7..4 .... ..5. ....', rim: '.... 6... .... 6...', ghost: '.... .... .2.. ...2' }),
   ],
   soul: [
     B(4, { hat: '4.3. 4.3. 4.3. 4.3.', kick: '6... ..4. .5.. .... | 6... ..4. 5... ..4.', snare: '.... 5... .... 5...', ghost: '.... ...2 ..2. ....' }),
     B(4, { hat: '5.4. 5.4. 5.4. 5.43', kick: '7..4 ..5. 5... ..4.', snare: '.... 6... .... 6...', ghost: '.... ...3 .2.. ...3', tambourine: '.... 4... .... 4...' }, 0.6),
+    B(4, { hat: '4.3. 4.32 4.3. 4.3.', kick: '6... ..5. ..5. .... | 6.4. .... ..5. ..4.', snare: '.... 5... .... 5...', ghost: '...2 .... .2.. ...2' }),
+    B(4, { ride: '5.3. 5.3. 5.3. 5.3.', kick: '7... ..5. 5..4 .... | 7... ..5. 5... ..5.', snare: '.... 6... .... 6...', ghost: '.... ...2 .2.. ....', tambourine: '..3. ..3. ..3. ..3.' }, 0.7),
   ],
   funk: [
     B(4, { hat: '4242 4242 4242 4242', kick: '7... ..5. .4.. .... | 7..4 .... ..5. ....', snare: '.... 6... .... 6...', ghost: '.... ...2 .2.. .2..' }),
     B(4, { hat: '5.42 5.42 5.42 5.42', kick: '7.4. .... .45. ..4. | 7... ...4 .5.. ....', snare: '.... 6... .... 6...', ghost: '..2. ...3 .2.. .3.2' }, 0.5),
+    B(4, { hat: '4.32 4.32 4.32 4.32', kick: '7... .... ..5. .5.. | 7..5 .... .... ..4.', snare: '.... 6... .... 6...', ghost: '..2. ..2. .2.. ..2.' }),
+    B(4, { hat: '42.2 42.2 42.2 42.2', kick: '7.5. .... ...4 .... | 7... ..5. .5.. ....', snare: '.... 6... .... ..6. | .... 6... .... 6...', ghost: '.... ...2 .3.. 2...' }, 0.4),
+    B(4, { rideBell: '4... 4... 4... 4...', hat: '..3. ..3. ..3. ..3.', kick: '7..4 ..5. .... .... | 7... ...5 ..5. ....', snare: '.... 6... .... 6...', ghost: '..2. ...3 .3.. .2.3' }, 0.66),
   ],
-  disco: [B(4, { kick: '6... 6... 6... 6...', hat: '3.1. 3.1. 3.1. 3.1.', hatOpen: '..3. ..3. ..3. ..3.', snare: '.... 5... .... 5...' }), B(4, { kick: '7... 7... 7... 7...', hat: '4.22 4.22 4.22 4.22', hatOpen: '..4. ..4. ..4. ..4.', snare: '.... 6... .... 6...', tambourine: '..3. ..3. ..3. ..3.' }, 0.6)],
+  disco: [
+    B(4, { kick: '6... 6... 6... 6...', hat: '3.1. 3.1. 3.1. 3.1.', hatOpen: '..3. ..3. ..3. ..3.', snare: '.... 5... .... 5...' }), B(4, { kick: '7... 7... 7... 7...', hat: '4.22 4.22 4.22 4.22', hatOpen: '..4. ..4. ..4. ..4.', snare: '.... 6... .... 6...', tambourine: '..3. ..3. ..3. ..3.' }, 0.6),
+    B(4, { kick: '6... 6... 6... 6...', hat: '3.22 3.22 3.22 3.22', snare: '.... 5... .... 5...', shaker: '3233 3233 3233 3233' }, 0, 0.6),
+  ],
   rock: [
     B(2, { hat: '43 43 43 43', kick: '6. .. 6. .. | 6. .4 6. ..', snare: '.. 6. .. 6.' }, 0, 0.6),
     B(2, { hat: '54 54 54 54', kick: '7. .5 6. .. | 7. .. 65 ..', snare: '.. 6. .. 6.' }, 0.48),
     B(2, { ride: '54 54 54 54', kick: '7. .5 .5 .. | 7. .5 6. .4', snare: '.. 7. .. 7.' }, 0.72),
+    B(2, { hat: '43 43 43 43', kick: '6. .. .5 .. | 6. .. .5 .4', snare: '.. 6. .. 6.' }, 0, 0.66),
+    B(2, { hat: '5. 4. 5. 4.', kick: '7. .5 .5 .. | 7. .. 5. .4', snare: '.. 6. .. 6.', tambourine: '.4 .4 .4 .4' }, 0.5),
   ],
   popBallad: [
     B(2, { hat: '32 32 32 32', kick: '5. .. 4. .. | 5. .3 4. ..', rim: '.. 5. .. 5.' }, 0, 0.55),
     B(2, { hat: '43 43 43 43', kick: '6. .3 5. ..', snare: '.. 5. .. 5.' }, 0.45),
     B(2, { ride: '43 43 43 43', kick: '6. .4 5. .3', snare: '.. 6. .. 6.' }, 0.7),
+    B(4, { hat: '3.2. 3.2. 3.2. 3.22', kick: '5... .... 4... ...3 | 5... ..3. 4... ....', rim: '.... 5... .... 5...' }, 0, 0.55),
+    B(4, { hat: '4.3. 4.32 4.3. 4.3.', kick: '6... ...3 5... .... | 6... .... 5.3. ....', snare: '.... 5... .... 5...', ghost: '.... .... .2.. ...2' }, 0.45),
   ],
   rock128: [
     B(3, { hat: '422 322 422 322', kick: '6.. ... 5.. ... | 6.. ..3 5.. ...', rim: '... 5.. ... 5..' }, 0, 0.55),
     B(3, { hat: '433 433 433 433', kick: '6.. ..4 5.. ...', snare: '... 6.. ... 6..' }, 0.45),
+    B(3, { ride: '433 433 433 433', kick: '6.. ..4 5.. ... | 6.. ..4 5.. ..4', snare: '... 6.. ... 6..' }, 0.62),
   ],
   afro: [
     B(3, { rideBell: '5.4 .45 .4. 4.4', kick: '5.. ..3 ... .3.', congaHigh: '... ..4 ... .44', congaLow: '... ... 4.. ...', congaSlap: '... 4.. ... ...', hatFoot: '3.. 3.. 3.. 3..' }),
     B(3, { ride: '534 435 534 435', rideBell: '5.4 .45 .4. 4.4', kick: '6.. ..4 ... .4.', tom: '... ... 3.4 ...', rim: '... 4.. ... 4..', congaHigh: '... ..4 ... .55', hatFoot: '3.. 4.. 3.. 4..' }, 0.58),
+    B(3, { shaker: '432 432 432 432', rideBell: '4.4 .4. 4.4 .4.', kick: '5.. ... ... .3.', congaHigh: '... ..4 ... .44', congaLow: '... ... 4.. ...', congaSlap: '... 4.. ... ...' }, 0, 0.6),
   ],
-  reggae: [B(4, { hat: '3.21 3.2. 3.21 3.2.', kick: '.... 5... .... 5...', rim: '.... 4... .... 4...' }), B(4, { hat: '3.21 3.2. 3.21 3.21', kick: '4... 5... 4... 5...', rim: '.... 4... .... 4... | .... 4..3 .3.. 4...' }, 0.55)],
-  country: [B(2, { hat: '42 42 42 42', kick: '6. .. 5. ..', rim: '.. 5. .. 5.' }, 0, 0.55), B(2, { hat: '43 43 43 43', kick: '6. .. 6. .4', snare: '.. 5. .. 5.' }, 0.45)],
-  bluegrass: [B(2, { brushTap: '32 63 32 63', kick: '4. .. 4. ..' }), B(4, { brushTap: '3.22 5.22 3.22 5.23', kick: '5... .... 5... ....' }, 0.55)],
-  tango: [B(2, { brushTap: '5. 3. 5. 3.', kick: '4. .. 3. ..' }), B(4, { brushTap: '5... 3... 5... 3.22', kick: '4... .... 4... ....', rim: '.... .... .... 3...' }, 0.55)],
+  reggae: [
+    B(4, { hat: '3.21 3.2. 3.21 3.2.', kick: '.... 5... .... 5...', rim: '.... 4... .... 4...' }), B(4, { hat: '3.21 3.2. 3.21 3.21', kick: '4... 5... 4... 5...', rim: '.... 4... .... 4... | .... 4..3 .3.. 4...' }, 0.55),
+    B(4, { hat: '3.2. 3.21 3.2. 3.2.', kick: '.... .... 6... ....', rim: '.... .... 5... ....', shaker: '..2. ..2. ..2. ..2.' }),
+    B(4, { hat: '3.21 3.2. 3.21 3.2.', kick: '5... 5... 5... 5...', snare: '.... .... 5... ....', rim: '...3 .... .... ..3.' }, 0.5),
+  ],
+  country: [
+    B(2, { hat: '42 42 42 42', kick: '6. .. 5. ..', rim: '.. 5. .. 5.' }, 0, 0.55), B(2, { hat: '43 43 43 43', kick: '6. .. 6. .4', snare: '.. 5. .. 5.' }, 0.45),
+    B(4, { brushTap: '4.22 5.22 4.22 5.22', kick: '6... .... 5... ....' }, 0, 0.6),
+    B(2, { hat: '43 43 43 43', kick: '6. .. 6. .. | 6. .4 6. ..', snare: '.4 5. .4 5.' }, 0.5),
+  ],
+  bluegrass: [
+    B(2, { brushTap: '32 63 32 63', kick: '4. .. 4. ..' }), B(4, { brushTap: '3.22 5.22 3.22 5.23', kick: '5... .... 5... ....' }, 0.55),
+    B(4, { brushTap: '3.22 5.23 3.22 5.22', kick: '4... .... 4... ....', rim: '.... .... .... .... | .... .... .... ..3.' }),
+  ],
+  tango: [
+    B(2, { brushTap: '5. 3. 5. 3.', kick: '4. .. 3. ..' }), B(4, { brushTap: '5... 3... 5... 3.22', kick: '4... .... 4... ....', rim: '.... .... .... 3...' }, 0.55),
+    B(2, { brushTap: '5. 32 4. 3.', kick: '4. .3 3. ..' }),
+  ],
 }
 
 const swingMask = (bpm: number, r: Rand): number => {
@@ -87,7 +133,13 @@ const swingMask = (bpm: number, r: Rand): number => {
   return weighted(r, Array.from({ length: 16 }, (_, i) => i), (i) => row[i + 1])
 }
 
-export function playDrums(t: Timeline, piano: Hit[], brushes: boolean, r: Rand, closing: Span | null): DrumHit[] {
+/** where the kick goes with the bass, and never against the backbeat */
+const LOCKED = new Set<Groove>(['funk', 'soul', 'rnb', 'smooth', 'rock', 'popBallad', 'rock128'])
+
+export function playDrums(t: Timeline, piano: Hit[], bass: BassNote[], brushes: boolean, r: Rand, closing: Span | null): DrumHit[] {
+  const low = new Map<number, number>()
+  const at = (p: number) => Math.round(p * 12)
+  for (const n of bass) if (!n.ghost) low.set(at(n.p), n.vel)
   const out: DrumHit[] = []
   idea = []
   const accents = piano.filter((h) => h.kind === 'chord' && (h.accent || h.push)).map((h) => h.p)
@@ -98,7 +150,8 @@ export function playDrums(t: Timeline, piano: Hit[], brushes: boolean, r: Rand, 
   const lightTwo = r() < 0.5
   const loopBars = t.loop ? new Set(t.bars.map((b) => b.measure)).size : 0
   // 1 at the middle; the busiest kits a touch lighter, so they stay behind the band too
-  const quiet = (b: Bar) => (0.72 + 0.56 * b.energy) * (b.groove === 'disco' || b.groove === 'samba' ? 0.86 : b.groove === 'funk' ? 0.92 : 1)
+  const quiet = (b: Bar) => (0.76 + 0.5 * b.energy) * (b.groove === 'disco' || b.groove === 'samba' ? 0.86 : b.groove === 'funk' ? 0.92 : b.groove === 'swing' || b.groove === 'two' || b.groove === 'waltz' ? 1.08 : 1)
+  let turn = 0
 
   for (let ui = 0; ui < t.units.length; ui++) {
     const u = t.units[ui]
@@ -137,9 +190,11 @@ export function playDrums(t: Timeline, piano: Hit[], brushes: boolean, r: Rand, 
         if (b.energy > 0.5) for (let i = 1; i < u.n; i += 2) hit(i, 'brushTap', 0.3)
         continue
       }
+      const sweep = (i: number, vel: number, len = 1) => out.push({ p: u.p + i, drum: 'brush', vel: Math.max(0.04, vel * quiet(b) + bell(r) * 0.03), bar: b, sweep: len })
       if (brushes && g !== 'swing') {
         for (let i = 0; i < u.n; i++) {
-          hit(i, 'brush', i % 2 ? 0.62 : 0.5)
+          // round and round: a circle a beat, a little push on two and four
+          sweep(i, i % 2 ? 0.6 : 0.5)
           if (i % 2) hit(i, 'brushTap', 0.32 + 0.1 * b.energy)
           if (r() < 0.3 + 0.3 * b.energy) hit(i + 0.5, 'brushTap', 0.15 + 0.08 * r())
         }
@@ -155,6 +210,7 @@ export function playDrums(t: Timeline, piano: Hit[], brushes: boolean, r: Rand, 
       const riding = !(g === 'two' && lightTwo) || b.energy > 0.55
       const cym: Drum = brushes ? 'brushTap' : riding ? 'ride' : 'hat'
       const level = brushes ? 0.42 : riding ? 0.43 : 0.39
+      if (brushes) for (let i = 0; i < u.n; i += 2) sweep(i, 0.36, 2)
       for (let i = 0; i < u.n; i++) {
         if (i >= fillAt) break
         const back = waltz ? i === 1 : i % 2 === 1
@@ -193,24 +249,46 @@ export function playDrums(t: Timeline, piano: Hit[], brushes: boolean, r: Rand, 
     const list = BEATS[g]!
     if (!beat || beatFor !== g || (b.pos === 0 && u.at === 0)) {
       const fits = list.filter((x) => b.energy >= x.min! && b.energy <= x.max!)
-      beat = pick(r, fits.length ? fits : list)
+      const last: Beat | null = beat
+      beat = weighted<Beat>(r, fits.length ? fits : list, (x) => (x === last ? 0.5 : 1))
       beatFor = g
       count = 0
+      turn = Math.floor(r() * 3)
     }
     const w = beat.grid
     const steps = u.n * w
+    const locked = LOCKED.has(g) && low.size > 0
+    // every other bar of four says something the first two do not
+    const extra = count % 4 === 3 && !fill && u.n === 4 && w !== 3
     for (const [drum, row] of Object.entries(beat.rows) as [Drum, string][]) {
       const from = (count * 4 * w) % row.length
       for (let i = 0; i < steps; i++) {
         const c = row[(from + i) % row.length]
-        if (c === '.') continue
         const x = i / w
+        const played = locked && drum === 'kick' ? low.get(at(u.p + x)) : undefined
+        if (c === '.') {
+          // the bass has a note here: go with the stronger ones
+          if (played !== undefined && played > 0.56 && x % 2 !== 1 && x < fillAt && (x % 1 === 0 || r() < 0.55)) hit(x, 'kick', 0.36, w === 3)
+          continue
+        }
         if (x >= fillAt && drum !== 'kick' && drum !== 'hatFoot' && drum !== 'shaker') continue
         const v = Number(c) / 10
         // small changes: a weak stroke left out, a ghost note not always there
         if (v <= 0.3 && drum !== 'shaker' && drum !== 'hat' && r() < 0.18) continue
+        // on its own between the bass notes, the kick only blurs them
+        if (locked && drum === 'kick' && played === undefined && x > 0 && r() < 0.6) continue
+        if (extra && turn === 0 && drum === 'hat' && x === u.n - 0.5) {
+          hit(x, 'hatOpen', v * 0.8)
+          continue
+        }
         hit(x, drum, v * 0.82, w === 3)
       }
+    }
+    if (extra) {
+      if ('congaHigh' in beat.rows) for (const [x, d, v] of turn ? [[2.5, 'congaHigh', 0.36], [3.5, 'congaHigh', 0.4]] as [number, Drum, number][] : [[2, 'congaLow', 0.38], [2.5, 'congaLow', 0.36]] as [number, Drum, number][]) hit(x, d, v)
+      else if (w === 4 && turn === 1) hit(3.75, 'ghost', 0.3)
+      else if (w === 4 && turn === 2 && 'snare' in beat.rows) (hit(2.25, 'ghost', 0.26), hit(3.5, 'kick', 0.34))
+      else if (g === 'rock' && turn === 1) hit(3.5, 'snare', 0.3)
     }
     count++
     if (fill) straightFill(fillAt, u, hit, r, g, w === 3)

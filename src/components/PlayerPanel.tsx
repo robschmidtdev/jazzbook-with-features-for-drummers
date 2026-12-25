@@ -361,7 +361,7 @@ export function PlayerPanel(props: PlayerProps) {
                   .filter(([, d]) => d.tracks.includes(t.id))
                   .map(([id, d]) => (
                     <option key={id} value={id}>
-                      {d.name}
+                      {comp === 'comp-v4' && id === 'guitar' ? 'Guitar' : d.name}
                     </option>
                   ))
               )}
