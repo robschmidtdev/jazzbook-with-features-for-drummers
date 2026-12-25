@@ -54,20 +54,34 @@ function read(file: string, cents = 0): Audio {
   return [l, r]
 }
 
-/** start at the attack: the first sample this far (dB) under the peak, with a 2 ms run-up */
+/**
+ * Start at the attack, so that notes struck together sound together: where the level (over 1 ms) comes
+ * within `under` dB of its peak, with a 3 ms run-up. What a pick or a hammer does before that goes.
+ */
 function trim([l, r]: Audio, under: number, seconds: number, fade: number): Audio {
+  const w = Math.round(0.001 * RATE)
+  const level = (i: number) => {
+    let e = 0
+    for (let k = i; k < i + w && k < l.length; k++) e += l[k] * l[k] + r[k] * r[k]
+    return e
+  }
+  // the peak of the attack, not of anything the room does later
+  let first = 0
+  let loudest = 0
+  for (let i = 0; i < l.length; i += w) loudest = Math.max(loudest, level(i))
+  while (first < l.length && level(first) < loudest * 0.001) first += w
   let peak = 0
-  for (let i = 0; i < l.length; i++) peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]))
-  const gate = peak * 10 ** (-under / 20)
-  let at = 0
-  while (at < l.length && Math.max(Math.abs(l[at]), Math.abs(r[at])) < gate) at++
-  at = Math.max(0, at - Math.round(0.002 * RATE))
+  for (let i = first; i < Math.min(l.length, first + 0.2 * RATE); i += w) peak = Math.max(peak, level(i))
+  let at = first
+  while (at < l.length && level(at) < peak * 10 ** (-under / 10)) at += 4
+  const lead = Math.round(0.003 * RATE)
+  at = Math.max(0, at - lead)
   const n = Math.min(l.length - at, Math.round(seconds * RATE))
   const cut = (x: Float32Array) => {
     const y = x.slice(at, at + n)
     const f = Math.round(Math.min(fade, n / RATE / 2) * RATE)
     for (let i = 0; i < f; i++) y[n - 1 - i] *= Math.sin((Math.PI / 2) * (i / f)) ** 2
-    for (let i = 0; i < 44; i++) y[i] *= i / 44
+    for (let i = 0; i < lead; i++) y[i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / lead)
     return y
   }
   return [cut(l), cut(r)]
@@ -168,7 +182,7 @@ for (let m = PIANO.lo; m <= PIANO.hi; m += PIANO.step) {
     const src = await download(`${SALAMANDER}/${encodeURIComponent(name)}`, name)
     // low strings ring longer; a comping chord never asks for more than this
     const seconds = m < 48 ? 7 : m < 66 ? 6 : m < 75 ? 4.5 : 3.5
-    const a = trim(read(src, SHARPEN[m]), 40, seconds, 1.4)
+    const a = trim(read(src, SHARPEN[m]), 20, seconds, 1.4)
     // the top octave a little lighter, as on the instrument; the microphones stood wide apart
     write(a, pianoId(m, layer), -24 - Math.max(0, m - 72) * 0.25, { quality: 3, side: 0.8 })
   }))
@@ -180,7 +194,7 @@ for (const m of RHODES.keys) {
   // 5 is the softest; the high keys were recorded at fewer strengths
   ;[5, 4, m >= 71 ? 2 : 3, 2].forEach((v, layer) => add('rhodes', rhodesId(m, layer), async () => {
     const name = `${NOTE(m)}_${v}.flac`
-    const a = trim(read(await download(`${JRHODES}/${encodeURIComponent(name)}`, name)), 40, m < 60 ? 5.5 : 4.5, 1.2)
+    const a = trim(read(await download(`${JRHODES}/${encodeURIComponent(name)}`, name)), 26, m < 60 ? 5.5 : 4.5, 1.2)
     write(a, rhodesId(m, layer), -24, { mono: true })
   }))
 }
@@ -204,7 +218,7 @@ for (const guitar of ['nylon', 'steel'] as const) for (const stroke of STROKES) 
       let [file, off] = ['', 0]
       for (const d of [0, 1, -1]) if (!file) [file, off] = [await meta(guitar, s, m + d, stroke), d]
       const cents = detune(read(file), m + off) + 100 * off
-      const a = trim(read(file, -cents), 30, s < 3 ? 4.5 : 3.6, 1.2)
+      const a = trim(read(file, -cents), 14, s < 3 ? 4.5 : 3.6, 1.2)
       write(a, stringId(guitar, s, fret, stroke), -24, { mono: true })
     })
   }
@@ -223,12 +237,12 @@ for (const m of ARCHTOP.keys) for (let layer = 0; layer < ARCHTOP.layers; layer+
   add('archtop', archtopId(m, layer, take), async () => {
     const [p, w] = await shiny(`${FLAT[m % 12]}${octave(m)}_vl${layer + 1}_rr${take + 1}`)
     const cents = detune(read(p), m)
-    write(trim(blend(read(p, -cents), read(w, -cents)), 30, m < 57 ? 4.5 : 3.8, 1.2), archtopId(m, layer, take), -24, { mono: true })
+    write(trim(blend(read(p, -cents), read(w, -cents)), 24, m < 57 ? 4.5 : 3.8, 1.2), archtopId(m, layer, take), -24, { mono: true })
   })
 }
 for (let n = 0; n < SCRATCHES; n++) add('archtop', scratchId(n), async () => {
   const [p, w] = await shiny(`mute_strings${1 + (n % 4)}_rr${1 + (n >> 2)}`)
-  write(trim(blend(read(p), read(w)), 30, 0.3, 0.12), scratchId(n), -26, { mono: true, loud: 0.08 })
+  write(trim(blend(read(p), read(w)), 24, 0.3, 0.12), scratchId(n), -26, { mono: true, loud: 0.08 })
 })
 
 // ---------- brushes ----------
