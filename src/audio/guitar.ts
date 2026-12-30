@@ -6,7 +6,7 @@ import { STRINGS, type Guitar } from './sounds'
 /** nylon for Brazil and Cuba, steel strings for country, an archtop for everything with jazz or blues in it */
 export function guitarFor(style: StyleDef): Guitar {
   if (style.family === 'country' || style.family === 'rock' || style.family === 'popBallad') return 'steel'
-  if (['bossa', 'samba', 'latin', 'bolero', 'tango'].includes(style.family)) return style.id === 'Latin-Brazil: Bossa Electric' ? 'archtop' : 'nylon'
+  if (['bossa', 'samba', 'latin', 'bolero', 'tango', 'songo', 'timba', 'partido', 'baiao', 'maracatu'].includes(style.family)) return style.id === 'Latin-Brazil: Bossa Electric' ? 'archtop' : 'nylon'
   return 'archtop'
 }
 

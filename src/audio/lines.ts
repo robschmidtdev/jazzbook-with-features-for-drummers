@@ -94,6 +94,9 @@ export function figure(u: Unit, r: Rand, spans: Span[], hint: number): Fig {
       if (x < 0.86) return [[0, 1.9, 'root', 0.68], [2, 1.42, 'fifth', 0.63], [3.5, 0.45, changes ? 'next' : 'root', 0.52]]
       return [[0, 1.42, 'root', 0.68], [1.5, 0.45, 'fifth', 0.5], [2, 0.92, 'fifth', 0.63], [3, 0.45, 'tone', 0.5], [3.5, 0.45, 'lead', 0.52]]
     }
+    case 'partido':
+    case 'baiao':
+    case 'maracatu':
     case 'samba': {
       if (n === 3) return [[0, 0.95, 'root', 0.6], [1, 1.9, 'fifth', 0.72]]
       if (n === 2) return [[0, 0.7, 'root', 0.58], [1, 0.9, 'fifth', 0.72]]
@@ -103,6 +106,8 @@ export function figure(u: Unit, r: Rand, spans: Span[], hint: number): Fig {
       return [[0, 0.9, 'root', 0.58], [1, 0.4, 'tone', 0.46], [1.5, 0.42, 'fifth', 0.5], [2, 1.4, 'fifth', 0.74], [3.5, 0.42, changes ? 'next' : 'root', 0.52]]
     }
     case 'latin':
+    case 'songo':
+    case 'timba':
     case 'montuno':
     case 'chacha': {
       if (n !== 4) return [[0, n * 0.6, 'root', 0.68], [n - 0.5, 0.45, 'next', 0.6]]

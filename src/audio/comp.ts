@@ -202,6 +202,69 @@ const PATTERNS: Partial<Record<Groove, Pattern[]>> = {
     at(P(2, 'O. .. X. x.', 'xX .. X. x.'), 0, 0.6),
     at(P(2, 'xX .x xX .x', 'X. x. X. xx'), 0.55),
   ],
+  slowBlues: [
+    P(3, '... x.. ... x..', '... x.. ... x.x'),
+    P(3, 'O.. ... ... x.x', 'O.. ... x.x ...'),
+    P(3, '..x o.. ... ...', '..x o.. ... x.x'),
+    P(3, 'o.. ..x o.. ...', '... ..x o.. ...'),
+    at(P(3, 'xxx Xxx xxx Xxx', 'xxx Xxx x.. ...'), 0.55),
+    at(P(3, 'O.. ... O.. ...', 'O.. ... ... 432'), 0, 0.55),
+  ],
+  chicago: [
+    P(3, 'x.. ..o ... ...', 'x.. ..o ... x..'),
+    P(3, '... x.. ... x..', '... x.. ... x.x'),
+    P(3, '..x ... ..x ...', '..x ... ..x x..'),
+    P(3, '... ..x o.. ...', '... ..x o.. x..'),
+    at(P(3, 'x.x ..x ..x ...', 'x.x ..x o.. ...'), 0.45),
+    at(P(3, 'X.. x.x ..x x..', 'X.. x.x ..x ..x'), 0.6),
+  ],
+  // the off-beat chop, against the drummer's shuffle
+  texas: [
+    P(3, '..x ..x ..x ..x', '..x ..x ..x ..x'),
+    P(3, '..x ..x ..x ..x', '..x ..x o.. ...'),
+    P(3, 'X.. ..x ... ..x', 'X.. ..x ..x ..x'),
+    at(P(3, '..X ..X ..X ..X', '..X ..X X.x ..X'), 0.5),
+    at(P(3, 'X.x ..X ..x X..', '..x ..X ..x X.x'), 0.6),
+  ],
+  gospel: [
+    P(3, 'o.. ..x o.. ...', 'o.. ..x o.. x.x'),
+    P(3, 'x.. x.x ..x x..', 'x.. x.x o.. ...'),
+    P(3, 'O.. ... ..x x..', 'O.. ..x o.. x..'),
+    at(P(3, 'X.x ..x X.x ..x', 'X.x ..x o.. xxx'), 0.5),
+    at(P(3, 'X.. xxx X.. x.x', 'X.. x.x .x. X..'), 0.6),
+  ],
+  songo: [
+    P(2, 'h. ih .i h.', '.h .i .h .i'),
+    P(2, 'x. .x .x .o', '.x .x .. .o'),
+    P(2, 'x. xx .x .x', '.x .x .x .o'),
+    at(P(2, 'H. ij .h i.', '.h .j ih .i'), 0.45),
+    at(P(2, 'X. .x xx .x', '.x .X .x x.'), 0.6),
+  ],
+  timba: [
+    P(2, 'h. ih .i hi', '.h .i jh .i'),
+    P(2, 'h. ij .h i.', '.h ih .j .h'),
+    P(2, 'H. ih ih .i', '.h .i .h ih'),
+    at(P(2, 'X. .X .x xX', '.x .X .x .X'), 0.5),
+    at(P(2, 'X. xx .X .x', '.X .x xx .X'), 0.62),
+  ],
+  partido: [
+    P(2, 'x. .x .x ..', '.x .. x. x.'),
+    P(2, 'x. .x .x ..', '.x .. x. xx'),
+    P(2, 'b. .x .x ..', '.x .. b. x.'),
+    at(P(2, 'X. .x .x .x', '.x .. X. x.'), 0.5),
+  ],
+  baiao: [
+    P(2, 'b. .x .. x.', 'b. .x .. x.'),
+    P(2, 'x. .x .. x.', 'x. .x .x x.'),
+    P(2, 'b. x. .x x.', 'b. .x .x x.'),
+    at(P(2, 'X. xX .x x.', 'X. .X .x x.'), 0.5),
+  ],
+  maracatu: [
+    P(2, 'O. .. .x x.', '.x .. .o ..'),
+    P(2, 'x. .x x. x.', '.x .. .x ..'),
+    P(2, '.x .. x. x.', '.x .. x. x.'),
+    at(P(2, 'X. xx x. x.', 'xX .. xX ..'), 0.5),
+  ],
   // the guitar's; a piano takes its bossa from the recordings
   bossa: [
     P(2, 'x. .x .. x.', '.. x. .x ..'),
@@ -220,6 +283,8 @@ const PATTERNS: Partial<Record<Groove, Pattern[]>> = {
 const STEADY = P(2, 'o. .o .. o.', '.. o. .o ..')
 /** does the guitar keep to STEADY here? */
 const steadyIn = (s: PlaySettings, guitar: boolean, g: Groove) => guitar && g === 'bossa' && s.bossaGuitar !== 'free'
+/** figures that carry the style: a stroke moved to another part of the beat would break them */
+const FIXED = new Set<Groove>(['chicago', 'texas', 'gospel', 'partido', 'baiao', 'maracatu'])
 const SIX: Partial<Record<Groove, Pattern[]>> = {
   waltz: [P(2, 'x. .x ..'), P(2, '.. x. x.')],
 }
@@ -365,7 +430,7 @@ export function rhythm(t: Timeline, s: PlaySettings, r: Rand, guitar: boolean, c
       const main = weighted(r, from, (x) => (x.w ?? 1) * (x === last ? 0.35 : 1))
       const other = weighted(r, from, (x) => (x.w ?? 1) * (x === main ? 0.15 : 1))
       // theme, variation, theme, answer: two bars each
-      theme = still ? [main, main, main, main] : [main, vary(main, r, b.energy), r() < 0.5 ? main : vary(main, r, b.energy), r() < 0.6 ? vary(other, r, b.energy) : vary(main, r, b.energy + 0.4)]
+      theme = still ? [main, main, main, main] : FIXED.has(b.groove) ? [main, main, main, other] : [main, vary(main, r, b.energy), r() < 0.5 ? main : vary(main, r, b.energy), r() < 0.6 ? vary(other, r, b.energy) : vary(main, r, b.energy + 0.4)]
       themeFor = b.groove
       count = 0
     }

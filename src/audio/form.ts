@@ -174,7 +174,7 @@ export function buildTimeline(song: Song, s: PlaySettings, style: StyleDef, base
       ;[pulse, n, groups] = [pulse / 2, n * 2, groups.flatMap((g) => (g % 2 ? [g, g] : [4, ...(g === 4 ? [4] : [])]))]
     }
     if (s.twoFeel && s.arrange && swinging && !loop && (role === 'head' || role === 'out' || role === 'intro')) groove = 'two'
-    if (compound && !['afro', 'rock128', 'waltz', 'swing', 'two', 'ballad', 'balladSwing', 'shuffle'].includes(groove)) groove = 'rock128'
+    if (compound && !['afro', 'rock128', 'waltz', 'swing', 'two', 'ballad', 'balladSwing', 'shuffle', 'slowBlues', 'chicago', 'texas', 'gospel'].includes(groove)) groove = 'rock128'
     const bar: Bar = {
       i: bars.length, order, measure, chorus, role, transpose, tempo, time, beats: m.beats * s.barLength, pulse, n, groups, p, groove,
       energy: Math.min(0.95, energyOf(chorus, along)), trade: false, tradeBar: 0, section: m.section, pos: 0, toEnd: 1, chorusStart: false,

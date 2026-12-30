@@ -23,6 +23,15 @@ export type Family =
   | 'disco'
   | 'tango'
   | 'popBallad'
+  | 'slowBlues'
+  | 'chicago'
+  | 'texas'
+  | 'gospel'
+  | 'songo'
+  | 'timba'
+  | 'partido'
+  | 'baiao'
+  | 'maracatu'
 
 export interface StyleDef {
   id: string
@@ -63,6 +72,11 @@ export const STYLES: StyleDef[] = [
   { id: 'Latin-Cuba: Son Montuno 2–3', name: 'Son Montuno', group: 'Latin', family: 'latin', tempo: 180, chords: 'piano', bass: 'bass', pad: '' },
   { id: 'Latin-Cuba: Bolero', name: 'Bolero', group: 'Latin', family: 'bolero', tempo: 90, chords: 'guitar', bass: 'bass', pad: 'strings' },
   { id: 'Latin-Cuba: Cha Cha Cha', name: 'Cha Cha', group: 'Latin', family: 'latin', tempo: 115, chords: 'piano', bass: 'bass', pad: '' },
+  { id: 'Salsa-Cuba: Songo', name: 'Songo', group: 'Latin', family: 'songo', tempo: 180, chords: 'piano', bass: 'bass', pad: '' },
+  { id: 'Salsa-Cuba: Timba', name: 'Timba', group: 'Latin', family: 'timba', tempo: 190, chords: 'piano', bass: 'ebass', pad: '' },
+  { id: 'Brazilian-Partido Alto', name: 'Partido Alto', group: 'Latin', family: 'partido', tempo: 180, chords: 'guitar', bass: 'ebass', pad: '' },
+  { id: 'Brazilian-Baião', name: 'Baião', group: 'Latin', family: 'baiao', tempo: 190, chords: 'guitar', bass: 'ebass', pad: '' },
+  { id: 'Brazilian-Maracatu', name: 'Maracatu', group: 'Latin', family: 'maracatu', tempo: 180, chords: 'guitar', bass: 'ebass', pad: '' },
   { id: 'Latin-Argentina: Tango', name: 'Tango', group: 'Latin', family: 'tango', tempo: 120, chords: 'piano', bass: 'bass', pad: 'strings' },
   { id: 'Pop-Rock', name: 'Rock', group: 'Pop', family: 'rock', tempo: 120, chords: 'piano', bass: 'ebass', pad: '' },
   { id: 'Pop-Slow Rock', name: 'Slow Rock', group: 'Pop', family: 'popBallad', tempo: 75, chords: 'piano', bass: 'ebass', pad: 'strings' },
@@ -77,6 +91,11 @@ export const STYLES: StyleDef[] = [
   { id: 'Pop-Country', name: 'Country', group: 'Pop', family: 'country', tempo: 110, chords: 'guitar', bass: 'ebass', pad: '' },
   { id: 'Pop-Bluegrass', name: 'Bluegrass', group: 'Pop', family: 'country', tempo: 160, chords: 'guitar', bass: 'bass', pad: '' },
   { id: 'Pop-Ballad', name: 'Pop Ballad', group: 'Pop', family: 'popBallad', tempo: 70, chords: 'piano', bass: 'ebass', pad: 'strings' },
+  // the ids are iReal's nearest styles, so a chart sent there keeps its feel
+  { id: 'Blues-Slo-Mo', name: 'Slow Blues', group: 'Blues', family: 'slowBlues', tempo: 50, chords: 'piano', bass: 'ebass', pad: 'organ' },
+  { id: 'Blues-Chicago Shuffle', name: 'Chicago Shuffle', group: 'Blues', family: 'chicago', tempo: 100, chords: 'piano', bass: 'bass', pad: '' },
+  { id: 'Blues-Flat Tire', name: 'Texas Shuffle', group: 'Blues', family: 'texas', tempo: 130, chords: 'guitar', bass: 'ebass', pad: '' },
+  { id: 'Blues-Gospel', name: 'Gospel Blues', group: 'Blues', family: 'gospel', tempo: 85, chords: 'piano', bass: 'ebass', pad: 'organ' },
 ]
 
 const BY_ID = new Map(STYLES.map((s) => [s.id, s]))
@@ -89,14 +108,19 @@ const BY_ID = new Map(STYLES.map((s) => [s.id, s]))
  */
 export function styleFor(groove: string, styleText: string): StyleDef {
   if (groove && BY_ID.has(groove)) return BY_ID.get(groove)!
-  const s = (groove || styleText).toLowerCase()
+  const s = (groove || styleText).normalize().toLowerCase()
   const id = (() => {
     if (/latin.*swing|swing.*latin/.test(s)) return 'Jazz-Latin/Swing'
     if (/bossa.*swing|swing.*bossa/.test(s)) return 'Jazz-Bossa/Swing'
     if (/double.?time.*ballad|ballad.*double.?time/.test(s)) return 'Jazz-Ballad Double Time Feel'
     if (/waltz/.test(s)) return 'Jazz-Waltz'
     if (/bossa/.test(s)) return 'Jazz-Bossa Nova'
-    if (/samba|choro|baião|baiao|forro|xote|marchinha|afoxe|mpb|partido/.test(s)) return 'Latin-Brazil: Samba'
+    if (/partido/.test(s)) return 'Brazilian-Partido Alto'
+    if (/baião|baiao|forr[oó]/.test(s)) return 'Brazilian-Baião'
+    if (/maracatu/.test(s)) return 'Brazilian-Maracatu'
+    if (/songo/.test(s)) return 'Salsa-Cuba: Songo'
+    if (/timba/.test(s)) return 'Salsa-Cuba: Timba'
+    if (/samba|choro|xote|marchinha|afox[eé]|mpb/.test(s)) return 'Latin-Brazil: Samba'
     if (/bolero/.test(s)) return 'Latin-Cuba: Bolero'
     if (/cha ?cha/.test(s)) return 'Latin-Cuba: Cha Cha Cha'
     if (/tango/.test(s)) return 'Latin-Argentina: Tango'
@@ -110,11 +134,18 @@ export function styleFor(groove: string, styleText: string): StyleDef {
     // charts iReal users labelled "Soul Ballad" and gave a groove run at 58 to 89 bpm: slower than Soul
     if (/soul ballad/.test(s)) return 'Pop-Ballad'
     if (/soul|\br ?(&|'?n'?|and) ?b\b/.test(s)) return 'Pop-Soul'
-    if (/shuffle|blues/.test(s)) {
-      if (/slow/.test(s)) return 'Jazz-Slow Swing'
-      if (/medium blues|fast blues|^blues$/.test(s)) return 'Jazz-Medium Swing'
-      return 'Jazz-Shuffle'
+    if (/gospel/.test(s)) return 'Blues-Gospel'
+    if (/chicago/.test(s)) return 'Blues-Chicago Shuffle'
+    if (/texas/.test(s) && !/rock/.test(s)) return 'Blues-Flat Tire'
+    // a "Jazz Blues" or a "Swing Blues" is a form to swing on, not one of these feels
+    if (/blues/.test(s) && !/jazz|swing|bop/.test(s)) {
+      if (/slow|slo-mo|mo-slo|lucille/.test(s)) return 'Blues-Slo-Mo'
+      if (/stax/.test(s)) return 'Pop-Soul'
+      if (/texas rock/.test(s)) return 'Pop-Rock'
+      if (/nola|shout|new orleans/.test(s)) return 'Blues-Gospel'
+      return /fast|bright/.test(s) ? 'Blues-Flat Tire' : 'Blues-Chicago Shuffle'
     }
+    if (/shuffle/.test(s)) return /slow/.test(s) ? 'Jazz-Slow Swing' : 'Jazz-Shuffle'
     if (/country|bluegrass|folk/.test(s)) return /bluegrass/.test(s) ? 'Pop-Bluegrass' : 'Pop-Country'
     if (/pop ballad|rock ballad|country ballad|slow rock|slow ballad|folk ballad/.test(s)) return 'Pop-Ballad'
     if (/rock|pop|electro/.test(s)) return 'Pop-Rock'

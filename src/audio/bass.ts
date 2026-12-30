@@ -140,6 +140,58 @@ const RIFFS: Partial<Record<Groove, Riff[]>> = {
     R(2, 'R. .- f. .-', 'R. .- f. .-'),
     R(2, 'R. .- f. .-', 'R. .- t. l.'),
   ],
+  slowBlues: [
+    R(3, 'R.. ..s t.. ..s', 'f.. ..s t.. ..l'),
+    R(3, 'R.. ..f o.. ..f', 'R.. ..f t.. ..l'),
+    R(3, 'R.. ... f.. ..s', 'R.. ... f.. t.l', 0, 0.6),
+    R(3, 'R.s t.. f.s t..', 'o.. f.. t.s l..', 0.5),
+  ],
+  // the boogie box: up the chord and back, a note on every beat
+  chicago: [
+    R(3, 'R.. t.. f.. t..', 'o.. t.. f.. l..'),
+    R(3, 'R.. t.. f.s t..', 'R.. t.. f.. t.l'),
+    R(3, 'R.. r.s f.. t..', 'R.. r.s f.. l..', 0, 0.6),
+    R(3, 'R.s t.. f.s t..', 'o.s t.. f.s l..', 0.55),
+  ],
+  // both halves of the shuffle, all the way
+  texas: [
+    R(3, 'R-s r-s t-s f-s', 'R-s r-s t-s f-l'),
+    R(3, 'R-s t-s f-s t-s', 'o-s f-s t-s r-l'),
+    R(3, 'R-s r-s r-s f-t', 'R-s r-s f-s t-l'),
+  ],
+  // three over the first half of the bar, then a push into the next
+  gospel: [
+    R(3, 'R.. ..f ... o.f', 'R.. ..f ... t.l'),
+    R(3, 'R.. ..r ... f..', 'R.. ..r ... t.l'),
+    R(3, 'R.. ..f o.. t.l', 'R.. ..f ... t.l', 0.5),
+  ],
+  songo: [
+    R(2, '.. .f .. N.', '.. .f .. N.'),
+    R(2, '.. .f .t N.', '.. .f .. N.'),
+    R(2, '.. .f .o N.', '.. .f .t N.', 0.55),
+  ],
+  timba: [
+    R(2, '.. .f .t N.', '.r .f .. N.'),
+    R(2, '.. .f .. N.', 'R- .o .f N.'),
+    R(2, 'R- .r .f .n', '.. .f .. N.', 0.5),
+  ],
+  partido: [
+    R(2, 'r. .f F. .n', '.r .. F. .n'),
+    R(2, 'r. .f .F .n', '.r .. F. n.'),
+    R(2, 'r. .. F. .n', 'r. .f F. .n', 0, 0.55),
+  ],
+  // the zabumba's low skin: one, and the last quarter of the first beat
+  baiao: [
+    R(2, 'R. .R .. ..', 'R. .R .. ..'),
+    R(2, 'R. .F .. ..', 'R. .F .. l.'),
+    R(2, 'R. .F .. f.', 'R. .F .. tl', 0.5),
+  ],
+  // with the big drums: a long one, then two pairs that lean on their second note
+  maracatu: [
+    R(2, 'R. .. .. ..', 'rR .. fF ..'),
+    R(2, 'R. .. f. o.', 'rR .. fF ..'),
+    R(2, 'R. .. .. .l', 'rR .. fF .l', 0.5),
+  ],
 }
 const JOBS: Record<string, Job> = { r: 'root', f: 'fifth', o: 'octave', t: 'tone', s: 'same', l: 'lead', n: 'next' }
 const WEIGHT: Record<string, number> = { r: 0.66, f: 0.6, o: 0.6, t: 0.57, s: 0.47, l: 0.55, n: 0.58 }
@@ -192,7 +244,7 @@ function parts() {
     // the tumbao starts somewhere: the first bar of a chorus gets its downbeat
     if (f[0]?.[0] > 0 && b.chorusStart && u.at === 0) f.unshift([0, f[0][0] * 0.93, 'root', 0.7])
     // half of the turns into a new phrase walk up to it
-    if (u.n === 4 && b.toEnd === 1 && u.at + u.n >= b.n && b.pos > 2 && r() < 0.4 && !['samba', 'montuno', 'latin', 'afro', 'tango', 'disco'].includes(b.groove)) {
+    if (u.n === 4 && b.toEnd === 1 && u.at + u.n >= b.n && b.pos > 2 && r() < 0.4 && !['samba', 'montuno', 'latin', 'afro', 'tango', 'disco', 'songo', 'timba', 'partido', 'baiao', 'maracatu'].includes(b.groove)) {
       const keep = f.filter((x) => x[0] < 2)
       const step = riff.grid === 4 || b.groove === 'rock' ? 0.5 : 1
       const tail: Fig = step === 0.5 && r() < 0.6 ? [[2, 0.44, 'root', 0.66], [2.5, 0.44, 'tone', 0.58], [3, 0.44, 'fifth', 0.62], [3.5, 0.42, 'lead', 0.62]] : [[2, 0.92, 'fifth', 0.62], [3, 0.92, 'lead', 0.62]]

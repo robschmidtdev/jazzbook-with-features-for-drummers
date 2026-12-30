@@ -20,12 +20,13 @@ const SWUNG = new Set<Groove>(['swing', 'two', 'balladSwing', 'waltz'])
 export function ratios(groove: Groove, bpm: number): { s8: number; s16: number } {
   if (SWUNG.has(groove)) return { s8: swingAt(bpm), s16: 0.5 }
   if (groove === 'shuffle') return { s8: 0.665, s16: 0.5 }
+  if (groove === 'slowBlues' || groove === 'chicago' || groove === 'texas' || groove === 'gospel') return { s8: 2 / 3, s16: 0.5 }
   if (groove === 'gypsy') return { s8: 0.62, s16: 0.5 }
   if (groove === 'rnb') return { s8: 0.5, s16: 0.57 }
   if (groove === 'soul') return { s8: 0.5, s16: 0.54 }
   if (groove === 'funk' || groove === 'smooth') return { s8: 0.5, s16: 0.525 }
   if (groove === 'country') return { s8: 0.53, s16: 0.5 }
-  if (groove === 'samba') return { s8: 0.515, s16: 0.5 }
+  if (groove === 'samba' || groove === 'partido' || groove === 'baiao' || groove === 'maracatu') return { s8: 0.515, s16: 0.5 }
   return { s8: 0.5, s16: 0.5 }
 }
 

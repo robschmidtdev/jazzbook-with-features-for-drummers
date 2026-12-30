@@ -154,7 +154,7 @@ export function Editor({ song: initial, dirtyRef, onSave, onCancel, notation, sp
               Style
               <input value={meta.style} onChange={(e) => setMeta({ ...meta, style: e.target.value })} list="style-names" placeholder="Medium Swing" />
               <datalist id="style-names">
-                {['Medium Swing', 'Medium Up Swing', 'Up Tempo Swing', 'Slow Swing', 'Ballad', 'Bossa Nova', 'Samba', 'Latin', 'Waltz', 'Even 8ths', 'Funk', 'Afro', 'Rock Pop', 'Blues', 'Shuffle'].map((s) => (
+                {['Medium Swing', 'Medium Up Swing', 'Up Tempo Swing', 'Slow Swing', 'Ballad', 'Bossa Nova', 'Samba', 'Latin', 'Waltz', 'Even 8ths', 'Funk', 'Afro', 'Rock Pop', 'Shuffle', 'Blues', 'Slow Blues', 'Chicago Shuffle', 'Texas Shuffle', 'Gospel Blues', 'Songo', 'Timba', 'Partido Alto', 'Baião', 'Maracatu'].map((s) => (
                   <option key={s} value={s} />
                 ))}
               </datalist>

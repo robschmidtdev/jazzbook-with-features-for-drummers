@@ -125,6 +125,58 @@ const BEATS: Partial<Record<Groove, Beat[]>> = {
     B(2, { brushTap: '5. 3. 5. 3.', kick: '4. .. 3. ..' }), B(4, { brushTap: '5... 3... 5... 3.22', kick: '4... .... 4... ....', rim: '.... .... .... 3...' }, 0.55),
     B(2, { brushTap: '5. 32 4. 3.', kick: '4. .3 3. ..' }),
   ],
+  slowBlues: [
+    B(3, { hat: '433 433 433 433', kick: '6.. ... 5.. ..3 | 6.. ..3 5.. ...', rim: '... 5.. ... 5..' }, 0, 0.5),
+    B(3, { hat: '533 433 533 433', kick: '6.. ..4 5.. ... | 6.. ..4 5.. ..3', snare: '... 6.. ... 6..', ghost: '... ..2 ... ..2' }, 0.42),
+    B(3, { ride: '533 433 533 433', kick: '6.. ..4 5.. ..4', snare: '... 7.. ... 7..', ghost: '..2 ..2 ..2 .23', hatFoot: '... 4.. ... 4..' }, 0.6),
+  ],
+  chicago: [
+    B(3, { hat: '5.3 5.3 5.3 5.3', kick: '6.. ... 5.. ... | 6.. ..3 5.. ...', snare: '... 5.. ... 5..' }, 0, 0.6),
+    B(3, { hat: '5.4 5.4 5.4 5.4', kick: '6.. 3.. 5.. 3..', snare: '... 6.. ... 6..', ghost: '..2 ..2 ..2 ..2' }, 0.42),
+    B(3, { ride: '5.4 5.4 5.4 5.4', kick: '6.. 3.. 5.. 3.4', snare: '... 6.. ... 6..', ghost: '..2 ..3 ..2 ..3', hatFoot: '... 4.. ... 4..' }, 0.62),
+  ],
+  // the double shuffle: the left hand plays the whole shuffle too, and leans on two and four
+  texas: [
+    B(3, { hat: '5.4 5.4 5.4 5.4', kick: '6.. 5.. 6.. 5..', ghost: '3.3 ..3 3.3 ..3', snare: '... 6.. ... 6..' }, 0, 0.62),
+    B(3, { ride: '6.4 6.4 6.4 6.4', kick: '7.. 5.. 6.. 5..', ghost: '3.4 ..4 3.4 ..4', snare: '... 7.. ... 7..', hatFoot: '... 4.. ... 4..' }, 0.48),
+    B(3, { hat: '6.4 6.4 6.4 6.4', kick: '7.. 5.4 6.. 5..', ghost: '3.4 ..4 3.4 ..4', snare: '... 7.. ... 7..' }, 0.45),
+  ],
+  // a second line under church tambourine: the snare rolls along the street beat, the bass drum has its big four
+  gospel: [
+    B(3, { hat: '4.3 4.3 4.3 4.3', kick: '6.. ..4 ... 4.. | 6.. ..4 ... 6..', rim: '... 5.. ... 5..', tambourine: '... 4.. ... 4..' }, 0, 0.55),
+    B(3, { ghost: '4.3 ..4 3.3 4.3', snare: '..4 ... ..5 ... | ... 5.. ..4 5..', kick: '6.. ..5 ... 4.. | 6.. ..5 ... 6..', tambourine: '..2 5.. ..2 5..', hatFoot: '... 4.. ... 4..' }, 0.42),
+    B(3, { ride: '5.4 5.4 5.4 5.4', ghost: '3.3 ..4 3.3 ..4', snare: '... 6.. ... 6..', kick: '6.. ..5 ... 4.. | 6.. ..5 ... 6..', tambourine: '..3 5.. ..3 5..' }, 0.6),
+  ],
+  // the feet play the bass player's two notes, the left hand fills in around the congas
+  songo: [
+    B(2, { hat: '5. 4. 5. 4.', kick: '.. .5 .. 4.', rim: '.. 5. .. .. | .. 5. .. .4', ghost: '.. .. .3 .3', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 55' }, 0, 0.6),
+    B(2, { cowbell: '5. 4. 5. 4.', kick: '.. .6 .. 5.', snare: '.. 5. .. .. | .. 5. .. .4', ghost: '.3 .. .3 .3 | .3 .3 .3 ..', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 55', congaLow: '.. .. .. .. | .. .. .5 ..' }, 0.42),
+    B(2, { rideBell: '5. 4. 5. 4.', clave: '.. 4. 4. .. | 4. .4 .. .4', kick: '.. .6 .. 5.', snare: '.. 5. .. .4', ghost: '.3 .. .3 .. | .3 .3 .. .3', tom: '.. .. .. .. | .. .. .4 4.', hatFoot: '.. 4. .. 4.' }, 0.6),
+  ],
+  // rumba clave, two bells and a backbeat
+  timba: [
+    B(2, { clave: '.. 5. 5. .. | 5. .5 .. .5', cowbell: '5. 43 5. 43', kick: '.. .5 .. 4.', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 55', congaLow: '.. .. .. .. | .. .. .5 ..', guiro: '4. 33 4. 33' }, 0, 0.6),
+    B(2, { clave: '.. 5. 5. .. | 5. .5 .. .5', cowbell: '5. 44 5. 44', hat: '4. 4. 4. 4.', kick: '6. .5 .. 5. | .. .5 .. 5.', snare: '.. .. 5. .. | .. .. 5. .4', congaSlap: '.. 5. .. ..', congaHigh: '.. .. .. 65' }, 0.42),
+    B(2, { clave: '.. 5. 5. .. | 5. .5 .. .5', rideBell: '5. 45 .4 5. | 5. 4. 45 .4', kick: '6. .6 .. 5. | .4 .6 .. 5.', snare: '.. .. 6. .. | .. .. 6. .5', ghost: '.3 .. .. .3', congaSlap: '.. 5. .. ..', congaHigh: '.3 .. .3 65', congaLow: '.. .. .. .. | .. .. .6 ..' }, 0.6),
+  ],
+  // the figure on the rim: on the beat to open, between the beats, and two on the beat to close
+  partido: [
+    B(2, { shaker: '53 43 53 43', kick: '3. .3 6. .3', rim: '6. .5 .5 .. | .5 .. 5. 5.', hatFoot: '.. 3. .. 3.' }, 0, 0.62),
+    B(2, { hat: '53 43 53 43', kick: '4. .3 6. .3', snare: '5. .4 .4 .. | .4 .. 5. 5.', tambourine: '32 42 32 42', hatFoot: '.. 3. .. 3.' }, 0.42),
+    B(2, { ride: '53 43 53 43', kick: '4. .4 6. .4', rim: '6. .5 .5 .. | .5 .. 6. 5.', tambourine: '43 34 43 34', ghost: '.2 2. .. 22 | .. 22 .. .2', hatFoot: '.. 4. .. 4.' }, 0.6),
+  ],
+  // zabumba on the kick with its stick on the rim; the triangle on the bell opens between the beats
+  baiao: [
+    B(2, { rideBell: '23 32 23 32', kick: '6. .6 .. ..', rim: '.. .. .. 5.', shaker: '32 32 32 32' }, 0, 0.62),
+    B(2, { rideBell: '24 42 24 42', kick: '7. .6 .. .. | 7. .6 .. .4', rim: '.. .3 .. 5. | .3 .3 .. 5.', tambourine: '.. 3. .. 3.' }, 0.42),
+    B(2, { hat: '43 34 43 34', rideBell: '.4 4. .4 4.', kick: '7. .6 .. ..', snare: '.. .. .. 5.', ghost: '33 .3 33 .. | 33 .3 .3 .3' }, 0.6),
+  ],
+  // alfaias on tom and kick, gongue on the cowbell, the snare drum's accents, the shaker's third sixteenth
+  maracatu: [
+    B(2, { tom: '6. .. .. .. | 46 .. 46 ..', kick: '6. .. .. .. | .6 .. .6 ..', cowbell: '.5 .. 4. 4.', shaker: '33 53 33 53' }, 0, 0.6),
+    B(2, { tom: '6. .. .. .. | 46 .. 46 ..', kick: '6. .. .. .. | .6 .. .6 ..', cowbell: '.5 .. 4. 4.', ghost: '42 24 42 42', shaker: '33 53 33 53' }, 0.42),
+    B(2, { tom: '6. .. 5. 5. | 46 .. 46 ..', kick: '6. .. 4. 5. | .6 .. .6 ..', cowbell: '5. 45 5. 4. | 54 .4 5. 4.', ghost: '.2 2. .2 .2', snare: '4. .4 4. 4.', shaker: '43 53 43 53' }, 0.6),
+  ],
 }
 
 const swingMask = (bpm: number, r: Rand): number => {
@@ -132,6 +184,9 @@ const swingMask = (bpm: number, r: Rand): number => {
   for (const x of OFFBEATS) if (Math.abs(x[0] - bpm) < Math.abs(row[0] - bpm)) row = x
   return weighted(r, Array.from({ length: 16 }, (_, i) => i), (i) => row[i + 1])
 }
+
+/** grooves with many strokes at once, brought down to the level of the others */
+const LIGHTER: Partial<Record<Groove, number>> = { texas: 0.68, songo: 0.74, timba: 0.74, maracatu: 0.74, baiao: 0.8, partido: 0.88 }
 
 /** where the kick goes with the bass, and never against the backbeat */
 const LOCKED = new Set<Groove>(['funk', 'soul', 'rnb', 'smooth', 'rock', 'popBallad', 'rock128'])
@@ -150,7 +205,7 @@ export function playDrums(t: Timeline, piano: Hit[], bass: BassNote[], brushes: 
   const lightTwo = r() < 0.5
   const loopBars = t.loop ? new Set(t.bars.map((b) => b.measure)).size : 0
   // 1 at the middle; the busiest kits a touch lighter, so they stay behind the band too
-  const quiet = (b: Bar) => (0.76 + 0.5 * b.energy) * (b.groove === 'disco' || b.groove === 'samba' ? 0.86 : b.groove === 'funk' ? 0.92 : b.groove === 'swing' || b.groove === 'two' || b.groove === 'waltz' ? 1.04 : 1)
+  const quiet = (b: Bar) => (0.76 + 0.5 * b.energy) * (LIGHTER[b.groove] ?? (b.groove === 'disco' || b.groove === 'samba' ? 0.86 : b.groove === 'funk' ? 0.92 : b.groove === 'swing' || b.groove === 'two' || b.groove === 'waltz' ? 1.04 : 1))
   let turn = 0
   // the section's own answers to "does the kick go along here?", one for each step of two bars
   let along: number[] = []
@@ -340,11 +395,11 @@ function straightFill(from: number, u: Unit, hit: Put, r: Rand, g: Groove, tripl
     for (const [x, d, v] of [[0, 'snare', 0.4], [1 / 3, 'ghost', 0.34], [2 / 3, 'tom', 0.42]] as [number, Drum, number][]) hit(n - 1 + x, d, v, true)
     return
   }
-  if (g === 'bossa' || g === 'samba') {
+  if (g === 'bossa' || g === 'samba' || g === 'partido' || g === 'baiao' || g === 'maracatu') {
     for (const [x, d, v] of pick(r, [[[0, 'rim', 0.4], [0.5, 'snare', 0.3]], [[0, 'ghost', 0.4], [0.5, 'tom', 0.34]]] as [number, Drum, number][][])) hit(n - 1 + x, d, v)
     return
   }
-  if (g === 'latin' || g === 'montuno' || g === 'chacha' || g === 'bolero') {
+  if (g === 'latin' || g === 'montuno' || g === 'chacha' || g === 'bolero' || g === 'songo' || g === 'timba') {
     // an abanico into the next phrase
     for (const [x, d, v] of [[0, 'rim', 0.4], [0.25, 'congaHigh', 0.4], [0.5, 'congaHigh', 0.46], [0.75, 'congaLow', 0.5]] as [number, Drum, number][]) hit(n - 1 + x, d, v)
     return
@@ -365,7 +420,7 @@ function straightFill(from: number, u: Unit, hit: Put, r: Rand, g: Groove, tripl
 /** four bars alone: a short idea, the idea again somewhere else on the kit, then a build into the band's entrance */
 let idea: [number, Drum][] = []
 function solo(u: Unit, b: Bar, r: Rand, out: DrumHit[]) {
-  const triplets = ['swing', 'two', 'waltz', 'balladSwing', 'shuffle', 'afro', 'rock128'].includes(b.groove)
+  const triplets = ['swing', 'two', 'waltz', 'balladSwing', 'shuffle', 'afro', 'rock128', 'slowBlues', 'chicago', 'texas', 'gospel'].includes(b.groove)
   const e = 0.85 + 0.3 * b.energy
   const hit = (x: number, drum: Drum, vel: number) => {
     if (x < u.n - 0.001) out.push({ p: u.p + x, drum, vel: Math.max(0.05, Math.min(1, vel * e + bell(r) * 0.05)), bar: b, raw: triplets })
