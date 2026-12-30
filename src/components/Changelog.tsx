@@ -1,5 +1,12 @@
 const releases = [
   {
+    date: '2026-12-30',
+    changes: [
+      ['Blues styles', 'Slow Blues, Chicago Shuffle, Texas Shuffle and Gospel Blues are in the style menu. Songs labelled Blues or Slow Blues use them unless they already have a style of their own.'],
+      ['More Latin and Brazilian styles', 'Play along with Songo, Timba, Partido Alto, Baião and Maracatu.'],
+    ],
+  },
+  {
     date: '2026-12-25',
     changes: [
       ['A new band', 'Piano, guitar, bass and drums play new parts, learned from how real players comp and walk. The piano, electric piano, guitars and brushes are new recordings.'],
