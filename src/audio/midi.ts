@@ -3,7 +3,7 @@ import type { Drum } from './drums'
 import { DEFAULT_SETTINGS, type Performance, type PlaySettings } from './engine'
 
 const PROGRAM: Record<string, number> = { piano: 0, epiano: 4, vibes: 11, organ: 16, guitar: 24, bass: 32, ebass: 33, strings: 48 }
-const CHANNEL = { chords: 0, pad: 1, bass: 2 } as const
+const CHANNEL = { chords: 0, pad: 1, bass: 2, solo: 3 } as const
 const GM: Record<Drum, number> = {
   kick: 36, snare: 38, ghost: 38, rim: 37, hat: 42, hatFoot: 44, hatOpen: 46, ride: 51, rideBell: 53, crash: 49, brush: 40, brushTap: 38, tom: 45, shaker: 70, clave: 75, cowbell: 56,
   congaLow: 64, congaHigh: 63, congaSlap: 62, bongo: 60, guiro: 73, tambourine: 54, sticks: 31, click: 33, clickAccent: 34,
@@ -32,9 +32,11 @@ export function midiFile(perf: Performance, s: PlaySettings): Blob {
   const level = (vel: number, volume: number, usual: number) => Math.min(127, Math.round(127 * vel * (volume / usual)))
   for (const e of perf.events) {
     const [ch, note] = e.kind === 'note' ? [CHANNEL[e.track as keyof typeof CHANNEL], e.midi] : [9, GM[e.drum]]
+    const usual = (DEFAULT_SETTINGS.volumes as Record<string, number>)
+    const vols = s.volumes as Record<string, number>
     const vel = e.kind === 'drum' && e.click ? level(e.vel, s.countInVolume, 0.8)
-      : e.kind === 'drum' ? level(e.vel, s.volumes.drums, DEFAULT_SETTINGS.volumes.drums)
-        : level(e.vel, s.volumes[e.track], DEFAULT_SETTINGS.volumes[e.track])
+      : e.kind === 'drum' ? level(e.vel, s.volumes.drums, usual.drums)
+        : level(e.vel, vols[e.track] ?? usual[e.track], usual[e.track])
     if (vel <= 0) continue
     if (e.kind === 'note' && !programs.has(ch)) programs.set(ch, PROGRAM[e.inst] ?? 0)
     const at = tick(e.time)

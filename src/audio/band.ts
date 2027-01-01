@@ -10,7 +10,9 @@ import type { Touch } from './sampler'
 import { bell, bpmOf, clock, hash, pianoLag, type Rand } from './feel'
 import { buildTimeline, LEAD, tonic, type Bar, type Span, type Timeline } from './form'
 import { countInClick, effectiveTempo, INSTRUMENTS, resolveStyle, type Ev, type Performance, type PlaySettings, type Visual } from './engine'
+import type { Guitar } from './sounds'
 import { currentKeySeed, mulberry } from './practice'
+import { currentSoloSeed, isBassSolo, playSolo, soloIndexOf, soloInstFor, solosBar } from './solo'
 
 /** the instrument a track plays: '' when it is off */
 export function instrumentOf(s: PlaySettings, style: Performance['style'], track: 'chords' | 'pad' | 'bass'): string {
@@ -42,6 +44,10 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
     t.end += wait
   }
 
+  const chordInstEarly = instrumentOf(s, style, 'chords')
+  const bassInstEarly = instrumentOf(s, style, 'bass')
+  const soloInstAt = (b: Bar): string => soloInstFor(soloIndexOf(b, t.bars), s, chordInstEarly, bassInstEarly)
+
   for (const b of t.bars) {
     const beats = new Set<number>()
     for (let q = 0; q < b.beats - 1e-6; q++) beats.add(q)
@@ -52,6 +58,10 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
       const v: Visual = { loop: t.loop, time: b.time + (q * 60) / b.tempo, order: b.order, measure: b.measure, cell: cellAt(t, b, q, c), chorus: b.chorus, transpose: b.transpose, tempo: b.tempo, beat: q }
       if (b.role === 'intro') v.intro = true
       if (b.trade) v.trade = true
+      if (s.solo === 'trade' && solosBar(b) && !b.trade) {
+        const si = soloInstAt(b)
+        if (si) v.solo = si
+      }
       visuals.push(v)
     }
     if (s.metronome) {
@@ -98,13 +108,13 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
   const still = !!guitar && s.bossaGuitar !== 'free'
   const voicings = voice(hits, spans, chordInst || 'piano', s.rich, rand(2), guitar, still)
   const lag = pianoLag(bpm)
-  const note = (n: ChordNote | BassNote, track: 'chords' | 'pad' | 'bass', inst: string, late: number, loose: number, r: Rand) => {
-    const at = Math.max(0, time(n.p, n.raw) + late + ('delay' in n ? n.delay : 0) + bell(r) * loose)
+  const note = (n: ChordNote | BassNote | { p: number; len: number; midi: number; vel: number; raw?: boolean; delay?: number; guitar?: Guitar; string?: number; stroke?: number }, track: 'chords' | 'pad' | 'bass' | 'solo', inst: string, late: number, loose: number, r: Rand) => {
+    const at = Math.max(0, time(n.p, n.raw) + late + ('delay' in n ? (n.delay ?? 0) : 0) + bell(r) * loose)
     const end = ring(n) ? at + 3.4 : time(n.p + n.len) + late
     // a low thumb note on an instrument that does not reach it goes up an octave
-    const midi = n.midi < INSTRUMENTS[inst].lo ? n.midi + 12 : n.midi
+    const midi = n.midi < (INSTRUMENTS[inst] ?? INSTRUMENTS.piano).lo ? n.midi + 12 : n.midi
     const e: Ev & Touch = { time: at, kind: 'note', track, inst, midi, dur: Math.max(0.05, end - at), vel: n.vel }
-    if ('guitar' in n) Object.assign(e, { guitar: n.guitar, string: n.string, stroke: n.stroke, scratch: n.scratch })
+    if ('guitar' in n) Object.assign(e, { guitar: n.guitar, string: n.string, stroke: n.stroke, ...('scratch' in n ? { scratch: n.scratch } : {}) })
     events.push(e)
   }
   if (chordInst) {
@@ -125,7 +135,21 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
   const line = playBass(t, rand(7), closing)
   if (bass) {
     const r = rand(8)
-    for (const n of line) note(n, 'bass', bass, 0.002, 0.005, r)
+    // in a bass solo chorus the solo line is the bass
+    for (const n of line) {
+      if (s.solo === 'trade' && solosBar(n.bar) && !n.bar.trade && isBassSolo(soloInstAt(n.bar))) continue
+      note(n, 'bass', bass, 0.002, 0.005, r)
+    }
+  }
+  if (s.solo === 'trade') {
+    const r = rand(11)
+    const soloSeed = hash(`${seed}/solo/${currentSoloSeed()}`)
+    for (const n of playSolo(t, s, chordInstEarly, bassInstEarly, soloSeed)) {
+      const inst = soloInstAt(n.bar)
+      if (!inst) continue
+      const base = { p: n.p, len: n.len, midi: n.midi, vel: n.vel }
+      note(inst === 'guitar' ? { ...base, guitar: guitarFor(style), string: n.string, stroke: n.stroke } : base, 'solo', inst, pianoLag(bpmOf(n.bar)), 0.004, r)
+    }
   }
   if (s.instruments.drums !== 'off') {
     const r = rand(10)

@@ -230,6 +230,11 @@ export function mergePrefs(saved: SavedPrefs | undefined): AppPrefs {
   const prefs = saved ? (({ fontScale: _f, playerOpen: _p, ...rest }) => rest)(saved as SavedPrefs & { fontScale?: number; playerOpen?: boolean }) : undefined
   const countIn = prefs?.play?.countIn
   const play: PlaySettings = { ...DEFAULT_SETTINGS, ...prefs?.play, countIn: countIn === 'off' || countIn === '2' ? countIn : '1' }
+  play.instruments = { ...DEFAULT_SETTINGS.instruments, ...play.instruments }
+  play.volumes = { ...DEFAULT_SETTINGS.volumes, ...play.volumes }
+  if (play.solo !== 'off' && play.solo !== 'trade') play.solo = DEFAULT_SETTINGS.solo
+  if (!Array.isArray(play.soloists)) play.soloists = [...DEFAULT_SETTINGS.soloists]
+  else play.soloists = play.soloists.map((v) => typeof v === 'string' ? v : '')
   // the old default clicks (synthesized cowbell and rim) become the recorded sticks; a choice made since is kept
   if (prefs && (prefs.version ?? 1) < 2 && play.click1 === 'cowbell' && play.click2 === 'rim') {
     play.click1 = DEFAULT_SETTINGS.click1

@@ -3,7 +3,7 @@
 // through. The room is small and dry, and the drums sit behind the band: on real backing tracks they
 // average 11 dB under the piano (scripts/learn/drums.ts).
 import type { StyleDef, Track } from './styles'
-import type { Ev, PlaySettings } from './engine'
+import { DEFAULT_SETTINGS, type Ev, type PlaySettings } from './engine'
 import * as recorded from './recordings'
 import { guitarFor, stringFor, strings } from './guitar'
 import { ARCHTOP, archtopId, FRETS, PIANO, pianoId, RHODES, rhodesId, SCRATCHES, scratchId, stirId, STIRS, stringId, STRINGS, STROKE_STRINGS, tapId, TAPS, type Guitar } from './sounds'
@@ -81,8 +81,8 @@ export function choose(events: Ev[]): Set<string> {
 }
 
 // ---------- mixer ----------
-export const PLACE: Record<Track, number> = { chords: -0.12, pad: 0.1, bass: 0, drums: 0.05 }
-export const SEND: Record<Track, number> = { chords: 0.9, pad: 1, bass: 0.1, drums: 0.45 }
+export const PLACE: Record<Track, number> = { chords: -0.12, pad: 0.1, bass: 0, drums: 0.05, solo: 0.14 }
+export const SEND: Record<Track, number> = { chords: 0.9, pad: 1, bass: 0.1, drums: 0.45, solo: 0.8 }
 
 /** a small damped room: a few early reflections and a short dark tail */
 export function room(ctx: BaseAudioContext): AudioBuffer {
@@ -137,7 +137,7 @@ export const CEILING = Float32Array.from({ length: 4097 }, (_, i) => {
 /** a slider that feels even: half way is about 9 dB down */
 export const taper = (v: number) => Math.max(0, v) ** 1.5
 
-const GAIN: Record<Track, number> = { chords: 1.85, pad: 0.6, bass: 0.9, drums: 1.15 }
+const GAIN: Record<Track, number> = { chords: 1.85, pad: 0.6, bass: 0.9, drums: 1.15, solo: 1.9 }
 /** level into the glue compressor */
 const DRIVE = 3
 /** leaves room for the drums' peaks and a loud chorus */
@@ -156,6 +156,7 @@ const TONE: Record<string, Filter[]> = {
   other: [['highpass', 95, 0], ['peaking', 320, -1.5], ['highshelf', 4200, -1.5]],
   pad: [['highpass', 170, 0], ['lowpass', 5200, 0]],
   bass: [['highpass', 34, 0], ['peaking', 95, 1.5, 0.9], ['peaking', 260, -1.5], ['peaking', 900, 2, 0.8]],
+  solo: [['highpass', 38, 0], ['lowshelf', 160, 1.5], ['peaking', 1100, 1.5, 0.9], ['highshelf', 6500, 2]],
   drums: [['peaking', 420, -2], ['highshelf', 7000, -3.5]],
 }
 
@@ -195,7 +196,7 @@ export function mixer(ctx: BaseAudioContext, s: PlaySettings, level = LEVEL, sty
   const inputs = {} as Mixer['in']
   const faders = {} as Record<Track, GainNode>
   const stems = {} as Mixer['stems']
-  for (const t of ['chords', 'pad', 'bass', 'drums'] as Track[]) {
+  for (const t of ['chords', 'pad', 'bass', 'drums', 'solo'] as Track[]) {
     const input = ctx.createGain()
     const fader = ctx.createGain()
     const pan = ctx.createStereoPanner()
@@ -225,7 +226,7 @@ export function mixer(ctx: BaseAudioContext, s: PlaySettings, level = LEVEL, sty
 
   const set = (p: PlaySettings, at?: number) => {
     const to = (g: AudioParam, v: number) => (at === undefined ? (g.value = v) : g.setTargetAtTime(v, at, 0.03))
-    for (const t of Object.keys(faders) as Track[]) to(faders[t].gain, GAIN[t] * taper(p.volumes[t]))
+    for (const t of Object.keys(faders) as Track[]) to(faders[t].gain, GAIN[t] * taper(p.volumes[t] ?? (DEFAULT_SETTINGS.volumes as Record<Track, number>)[t]))
     to(click.gain, p.countInVolume * CLICKS)
     to(wet.gain, p.reverb * 0.7)
     to(master.gain, taper(p.master) * 1.2 * 0.5 * level)

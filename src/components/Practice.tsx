@@ -48,7 +48,7 @@ const parts:[string,Mix,Instrument,AppPrefs['diagrams']][]=[
 export function mixSettings(mix:Mix):Partial<PlaySettings> {
   const off=mix==='No backing'||mix==='Clicks on 2 & 4'
   const comp=off||mix==='Bass & drums'||mix==='Walking bass'
-  return {instruments:{chords:comp?'off':'',pad:comp?'off':'',bass:off||mix==='No bass'||mix==='Chords only'?'off':'',drums:off||mix==='No drums'||mix==='Chords only'||mix==='Walking bass'?'off':''},trade4:mix==='Trade fours',metronome:mix==='Clicks on 2 & 4',clickBackbeat:mix==='Clicks on 2 & 4',twoFeel:false,arrange:mix==='Trade fours'||mix==='Full band'}
+  return {instruments:{chords:comp?'off':'',pad:comp?'off':'',bass:off||mix==='No bass'||mix==='Chords only'?'off':'',drums:off||mix==='No drums'||mix==='Chords only'||mix==='Walking bass'?'off':''},solo:'off',trade4:mix==='Trade fours',metronome:mix==='Clicks on 2 & 4',clickBackbeat:mix==='Clicks on 2 & 4',twoFeel:false,arrange:mix==='Trade fours'||mix==='Full band'}
 }
 export function Presets({done}:{done:(text:string)=>void}) {
   const [part,setPart]=useState<typeof parts[number]>()

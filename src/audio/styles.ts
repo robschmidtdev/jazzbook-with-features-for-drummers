@@ -1,5 +1,5 @@
 // The styles the band plays.
-export type Track = 'chords' | 'pad' | 'bass' | 'drums'
+export type Track = 'chords' | 'pad' | 'bass' | 'drums' | 'solo'
 
 export type Family =
   | 'swing'

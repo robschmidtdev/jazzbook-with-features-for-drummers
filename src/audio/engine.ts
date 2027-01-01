@@ -8,19 +8,20 @@ import type { ClickSound, Drum } from './drums'
 import { midiFile } from './midi'
 import { choose, isFetching, load, mixer, trigger, type Mixer, type Voices } from './sampler'
 import { MAX_PRACTICE_TEMPO, MIN_PRACTICE_TEMPO, newKeySeed, practiceShift, practiceTempoAt, RANDOM_KEY } from './practice'
+import { newSoloSeed } from './solo'
 import { styleFor, STYLES, type StyleDef, type Track } from './styles'
 
-export { MAX_PRACTICE_TEMPO, MIN_PRACTICE_TEMPO, newKeySeed, practiceShift, practiceTempoAt, RANDOM_KEY }
+export { MAX_PRACTICE_TEMPO, MIN_PRACTICE_TEMPO, newKeySeed, newSoloSeed, practiceShift, practiceTempoAt, RANDOM_KEY }
 
 export const INSTRUMENTS: Record<string, { name: string; lo: number; hi: number; release: number; tracks: Track[] }> = {
-  piano: { name: 'Piano', lo: 36, hi: 84, release: 0.25, tracks: ['chords', 'pad'] },
-  epiano: { name: 'Electric Piano', lo: 36, hi: 84, release: 0.3, tracks: ['chords', 'pad'] },
-  guitar: { name: 'Guitar', lo: 40, hi: 76, release: 0.2, tracks: ['chords'] },
-  vibes: { name: 'Vibraphone', lo: 48, hi: 84, release: 0.4, tracks: ['chords', 'pad'] },
-  organ: { name: 'Organ', lo: 36, hi: 84, release: 0.08, tracks: ['chords', 'pad'] },
+  piano: { name: 'Piano', lo: 36, hi: 84, release: 0.25, tracks: ['chords', 'pad', 'solo'] },
+  epiano: { name: 'Electric Piano', lo: 36, hi: 84, release: 0.3, tracks: ['chords', 'pad', 'solo'] },
+  guitar: { name: 'Guitar', lo: 40, hi: 76, release: 0.2, tracks: ['chords', 'solo'] },
+  vibes: { name: 'Vibraphone', lo: 48, hi: 84, release: 0.4, tracks: ['chords', 'pad', 'solo'] },
+  organ: { name: 'Organ', lo: 36, hi: 84, release: 0.08, tracks: ['chords', 'pad', 'solo'] },
   strings: { name: 'Strings', lo: 36, hi: 84, release: 0.5, tracks: ['pad', 'chords'] },
-  bass: { name: 'Acoustic Bass', lo: 24, hi: 60, release: 0.08, tracks: ['bass'] },
-  ebass: { name: 'Electric Bass', lo: 24, hi: 60, release: 0.08, tracks: ['bass'] },
+  bass: { name: 'Acoustic Bass', lo: 24, hi: 60, release: 0.08, tracks: ['bass', 'solo'] },
+  ebass: { name: 'Electric Bass', lo: 24, hi: 60, release: 0.08, tracks: ['bass', 'solo'] },
 }
 
 export interface PlaySettings {
@@ -52,10 +53,14 @@ export interface PlaySettings {
   metronome: boolean
   /** the metronome clicks only on 2 and 4 (the backbeat), like a jazz drummer's hi-hat */
   clickBackbeat: boolean
-  instruments: Record<Track, string> // '' = style default, 'off' = muted
-  volumes: Record<Track, number>
+  instruments: Record<'chords' | 'pad' | 'bass' | 'drums', string> & { solo?: string } // '' = style default, 'off' = muted
+  volumes: Record<'chords' | 'pad' | 'bass' | 'drums', number> & { solo?: number }
   master: number
   reverb: number
+  /** a solo over the changes in solo choruses */
+  solo: 'off' | 'trade'
+  /** instrument per solo chorus (by order): '' = auto, or an instrument id; cycles for extra choruses */
+  soloists: string[]
   /** the band plays a tune: a lighter head, solo choruses that build, the last head and a final chord */
   arrange: boolean
   /** the band plays the last four bars in before the head */
@@ -87,8 +92,10 @@ export const DEFAULT_SETTINGS: PlaySettings = {
   click2: 'sticks',
   metronome: false,
   clickBackbeat: false,
-  instruments: { chords: '', pad: '', bass: '', drums: '' },
-  volumes: { chords: 0.75, pad: 0.6, bass: 0.85, drums: 0.7 },
+  instruments: { chords: '', pad: '', bass: '', drums: '', solo: '' },
+  volumes: { chords: 0.75, pad: 0.6, bass: 0.85, drums: 0.7, solo: 0.8 },
+  solo: 'off',
+  soloists: ['', ''],
   master: 0.8,
   reverb: 0.2,
   arrange: true,
@@ -113,6 +120,7 @@ export interface Visual {
   beat: number
   intro?: boolean // the band's intro before the head
   trade?: boolean // trading fours: the drums play this bar alone
+  solo?: string // the instrument soloing over this bar
 }
 
 export interface Performance {
@@ -286,7 +294,10 @@ export class Player {
     const ctx = this.ensureCtx()
     if (this.take && this.perf) this.handover = { take: this.take, startTime: this.startTime, perf: this.perf }
     this.take = null
-    if (startAt === 0 && firstPass === 0) newKeySeed()
+    if (startAt === 0 && firstPass === 0) {
+      newKeySeed()
+      newSoloSeed()
+    }
     let perf: Performance
     try {
       perf = build(song, s, startAt, firstPass, this.tempoOrigin)
