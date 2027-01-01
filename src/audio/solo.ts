@@ -9,7 +9,7 @@ import { mulberry } from './practice'
 import { DEFAULT_SETTINGS, INSTRUMENTS, type PlaySettings } from './engine'
 import type { Guitar } from './sounds'
 
-export interface SoloNote { p: number; len: number; midi: number; vel: number; bar: Bar; guitar?: Guitar; string?: number; stroke?: number }
+export interface SoloNote { p: number; len: number; midi: number; vel: number; bar: Bar; raw?: boolean; guitar?: Guitar; string?: number; stroke?: number }
 
 let soloSeed = 1
 export const currentSoloSeed = () => soloSeed
@@ -56,7 +56,7 @@ export function solosBar(b: Bar): boolean {
   return b.role === 'solo' || b.role === 'loop'
 }
 
-interface Slot { p: number; len: number; vel: number; bar: Bar; strong: boolean; held: boolean; span: number; lastInSpan: boolean }
+interface Slot { p: number; len: number; vel: number; bar: Bar; strong: boolean; held: boolean; raw?: boolean; span: number; lastInSpan: boolean }
 interface Beam { cost: number; midi: number; dir: number; prev: Beam | null }
 
 const WIDTH = 16
@@ -96,7 +96,7 @@ function homeFit(rel: number, c: Span, strong: boolean): number {
   return strong ? 3.6 : 2.4
 }
 
-/** figures of eighths across a chorus, with gaps for air (positions in pulses) */
+/** figures across a chorus: mostly eighths, with rests and occasional triplet or sixteenth color (positions in pulses) */
 function figures(group: Bar[], spans: Span[], r: Rand): Slot[] {
   const out: Slot[] = []
   let hint = 0
@@ -105,18 +105,40 @@ function figures(group: Bar[], spans: Span[], r: Rand): Slot[] {
     const cap = Math.round(b.n * 2)
     const busy = 0.5 + 0.5 * b.energy
     const bpm = bpmOf(b)
-    const maxRun = bpm > 215 ? 5 : bpm > 180 ? 7 : 8
+    const maxRun = bpm > 215 ? 4 : bpm > 180 ? 6 : 8
     const lastTwo = bi >= group.length - 2
     let at = 0
     while (at < cap) {
       const room = cap - at
+      const beatRoom = Math.floor(room / 2)
       if (at === 0 && r() > 0.75) {
         at = 1
         continue
       }
-      const gap = at > 0 && (lastTwo && r() < 0.35 || r() < 0.3 + 0.25 * (1 - busy))
+      const gap = at > 0 && (lastTwo && r() < 0.35 || r() < 0.28 + 0.25 * (1 - busy))
       if (gap) {
         at += 1 + Math.floor(r() * Math.min(4, room))
+        continue
+      }
+      // rare eighth-note triplet over one beat (straight thirds)
+      if (beatRoom >= 1 && at % 2 === 0 && busy > 0.45 && r() < (bpm > 200 ? 0.03 : 0.07)) {
+        for (let i = 0; i < 3; i++) {
+          const p = b.p + at * 0.5 + i / 3
+          hint = spanAt(spans, p, hint)
+          const strong = i === 0
+          out.push({ p, len: 0.32, vel: Math.max(0.28, Math.min(0.85, 0.5 + 0.12 * b.energy + (strong ? 0.04 : -0.03) + bell(r) * 0.03)), bar: b, strong, held: false, raw: true, span: hint, lastInSpan: false })
+        }
+        at += 2
+        continue
+      }
+      // rare sixteenth pair (quick neighbor) on an off-beat, at moderate tempo
+      if (beatRoom >= 1 && at % 2 === 1 && busy > 0.55 && bpm < 210 && r() < 0.06) {
+        for (let i = 0; i < 2; i++) {
+          const p = b.p + at * 0.5 + i * 0.25
+          hint = spanAt(spans, p, hint)
+          out.push({ p, len: 0.24, vel: Math.max(0.26, Math.min(0.78, 0.44 + 0.1 * b.energy + bell(r) * 0.03)), bar: b, strong: false, held: false, raw: true, span: hint, lastInSpan: false })
+        }
+        at += 1
         continue
       }
       const n = Math.min(room, 2 + Math.floor(r() * Math.max(1, busy * maxRun * 0.5)))
@@ -244,7 +266,7 @@ export function playSolo(t: Timeline, s: PlaySettings, chordInst: string, bassIn
       const guitar: Guitar | undefined = inst === 'guitar' ? 'archtop' : undefined
       const [lo] = limits(inst)
       for (let k = 0; k < line.length && k < slots.length; k++) {
-        const n: SoloNote = { p: slots[k].p, len: slots[k].len, midi: line[k], vel: slots[k].vel, bar: slots[k].bar }
+        const n: SoloNote = { p: slots[k].p, len: slots[k].len, midi: line[k], vel: slots[k].vel, bar: slots[k].bar, raw: slots[k].raw }
         if (guitar) {
           n.guitar = guitar
           n.string = stringFor(n.midi)

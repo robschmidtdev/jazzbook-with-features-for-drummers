@@ -158,7 +158,7 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
     for (const n of playSolo(t, s, chordInstEarly, bassInstEarly, soloSeed)) {
       const inst = soloInstAt(n.bar)
       if (!inst) continue
-      const base = { p: n.p, len: n.len, midi: n.midi, vel: n.vel }
+      const base = { p: n.p, len: n.len, midi: n.midi, vel: n.vel, raw: n.raw }
       note(inst === 'guitar' ? { ...base, guitar: guitarFor(style), string: n.string, stroke: n.stroke } : base, 'solo', inst, pianoLag(bpmOf(n.bar)), 0.004, r)
     }
   }
