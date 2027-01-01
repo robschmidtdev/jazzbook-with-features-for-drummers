@@ -79,12 +79,13 @@ function validSettings(s: PlaySettings, bars: number) {
   if (!s || typeof s !== 'object' || Object.keys(s).some(k => k !== 'loop' && !Object.hasOwn(DEFAULT_SETTINGS, k))) return false
   for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof PlaySettings)[]) {
     // settings saved before these fields existed may lack them
-    if (k === 'solo' || k === 'soloists' || k === 'volumes' || k === 'instruments') continue
+    if (k === 'solo' || k === 'soloists' || k === 'melody' || k === 'volumes' || k === 'instruments') continue
     if (typeof s[k] !== typeof DEFAULT_SETTINGS[k]) return false
   }
   if (!s.volumes || !s.instruments) return false
-  if ((s.solo !== undefined && !['off', 'trade'].includes(s.solo)) || Object.keys(s.volumes).some(k => k !== 'solo' && !(tracks as readonly string[]).includes(k)) || Object.keys(s.instruments).some(k => k !== 'solo' && !(tracks as readonly string[]).includes(k))) return false
+  if ((s.solo !== undefined && !['off', 'trade'].includes(s.solo)) || Object.keys(s.volumes).some(k => k !== 'solo' && k !== 'melody' && !(tracks as readonly string[]).includes(k)) || Object.keys(s.instruments).some(k => k !== 'solo' && k !== 'melody' && !(tracks as readonly string[]).includes(k))) return false
   if (s.soloists !== undefined && (!Array.isArray(s.soloists) || s.soloists.some((id: unknown) => typeof id !== 'string' || (id && id !== 'off' && id !== 'drums' && !(Object.hasOwn(INSTRUMENTS, id) && INSTRUMENTS[id].tracks.includes('solo')))))) return false
+  if (s.melody !== undefined && typeof s.melody !== 'boolean') return false
   for (const t of tracks) {
     const id = s.instruments[t]
     if (!level(s.volumes[t]) || typeof id !== 'string') return false
@@ -93,7 +94,12 @@ function validSettings(s: PlaySettings, bars: number) {
   if (s.volumes.solo !== undefined && !level(s.volumes.solo)) return false
   if (s.instruments.solo !== undefined) {
     const id = s.instruments.solo
-    if (typeof id !== 'string' || (id && id !== 'off' && !(Object.hasOwn(INSTRUMENTS, id) && INSTRUMENTS[id].tracks.includes('solo')))) return false
+    if (typeof id !== 'string' || (id && id !== 'off' && id !== 'drums' && !(Object.hasOwn(INSTRUMENTS, id) && INSTRUMENTS[id].tracks.includes('solo')))) return false
+  }
+  if (s.volumes.melody !== undefined && !level(s.volumes.melody)) return false
+  if (s.instruments.melody !== undefined) {
+    const id = s.instruments.melody
+    if (typeof id !== 'string' || (id && id !== 'off' && !(Object.hasOwn(INSTRUMENTS, id) && INSTRUMENTS[id].tracks.includes('melody')))) return false
   }
   return tempo(s.tempo) && integer(s.repeats, 0, 99) && integer(s.transpose, -12, 12)
     && (!s.style || STYLES.some(x => x.id === s.style)) && [0.5, 1, 2].includes(s.barLength)
@@ -139,6 +145,7 @@ export function readBandLink(hash: string, library: Song[] = []): BandSession | 
       ...settings,
       solo: settings.solo === 'trade' ? 'trade' : 'off',
       soloists: Array.isArray(settings.soloists) ? settings.soloists : [...DEFAULT_SETTINGS.soloists],
+      melody: typeof settings.melody === 'boolean' ? settings.melody : DEFAULT_SETTINGS.melody,
       instruments: { ...DEFAULT_SETTINGS.instruments, ...settings.instruments },
       volumes: { ...DEFAULT_SETTINGS.volumes, ...settings.volumes },
     }

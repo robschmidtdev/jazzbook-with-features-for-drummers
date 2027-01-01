@@ -80,6 +80,7 @@ const TRACKS: { id: Track; name: string }[] = [
   { id: 'bass', name: 'Bass' },
   { id: 'drums', name: 'Drums' },
   { id: 'solo', name: 'Solo' },
+  { id: 'melody', name: 'Melody' },
 ]
 
 const PRACTICE_TEMPO = [
@@ -261,6 +262,7 @@ export function PlayerPanel(props: PlayerProps) {
     if (t === 'bass') return style.bass
     if (t === 'pad') return style.pad || 'off'
     if (t === 'solo') return ''
+    if (t === 'melody') return 'piano'
     return 'kit'
   }
   return (
@@ -330,8 +332,8 @@ export function PlayerPanel(props: PlayerProps) {
             onClick={() =>
               onChange(
                 {
-                  instruments: { chords: '', pad: '', bass: '', drums: '', solo: '' },
-                  volumes: { chords: 0.75, pad: 0.6, bass: 0.85, drums: 0.7, solo: 0.8 },
+                  instruments: { chords: '', pad: '', bass: '', drums: '', solo: '', melody: 'piano' },
+                  volumes: { chords: 0.75, pad: 0.6, bass: 0.85, drums: 0.7, solo: 0.8, melody: 0.85 },
                   reverb: 0.2,
                   style: '',
                   barLength: 1,
@@ -438,6 +440,9 @@ export function PlayerPanel(props: PlayerProps) {
           </Check>
           <Check checked={settings.twoFeel} disabled={!settings.arrange || !!style.switches} onChange={(v) => onChange({ twoFeel: v }, true)} title="In swing, the bass plays half notes through the head and walks from the solos">
             Head in two
+          </Check>
+          <Check checked={!!settings.melody} disabled={!song.melody?.trim()} onChange={(v) => onChange({ melody: v }, true)} title="Play the song melody on the head (enter it in the chart editor).">
+            Head with melody
           </Check>
         </div>
       </Group>

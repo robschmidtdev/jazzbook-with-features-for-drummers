@@ -50,7 +50,7 @@ export function Editor({ song: initial, dirtyRef, onSave, onCancel, notation, sp
   const dialog = useDialogFocus(matchMedia('(pointer: coarse)').matches ? 'button' : initial.music ? 'textarea' : 'input')
   const [song] = useState(initial)
   const [saving, setSaving] = useState(false)
-  const [meta, setMeta] = useState({ title: song.title, composer: song.composer, style: song.style, key: song.key, groove: song.groove, bpm: song.bpm, repeats: song.repeats })
+  const [meta, setMeta] = useState({ title: song.title, composer: song.composer, style: song.style, key: song.key, groove: song.groove, bpm: song.bpm, repeats: song.repeats, melody: song.melody ?? '' })
   const initialText = useMemo(() => (song.music ? musicToText(song.music) : '[A] 4/4 Cmaj7 | Am7 | Dm7 | G7 |\n'), [song.music])
   const [text, setText] = useState(initialText)
   const ta = useRef<HTMLTextAreaElement>(null)
@@ -59,8 +59,8 @@ export function Editor({ song: initial, dirtyRef, onSave, onCancel, notation, sp
   // Renaming an imported chart must not require rewriting unfamiliar notation.
   const keepMusic = !!song.music && text === initialText
   const invalidMusic = !keepMusic && errors.length > 0
-  const preview = useMemo<Song>(() => ({ ...song, ...meta, music: keepMusic ? song.music : serializeMusic(cells) }), [song, meta, cells, keepMusic])
-  const dirty = text !== initialText || JSON.stringify(meta) !== JSON.stringify({ title: song.title, composer: song.composer, style: song.style, key: song.key, groove: song.groove, bpm: song.bpm, repeats: song.repeats })
+  const preview = useMemo<Song>(() => ({ ...song, ...meta, music: keepMusic ? song.music : serializeMusic(cells), melody: meta.melody.trim() || undefined }), [song, meta, cells, keepMusic])
+  const dirty = text !== initialText || JSON.stringify(meta) !== JSON.stringify({ title: song.title, composer: song.composer, style: song.style, key: song.key, groove: song.groove, bpm: song.bpm, repeats: song.repeats, melody: song.melody ?? '' })
 
   useEffect(() => {
     dirtyRef.current = dirty
@@ -231,6 +231,11 @@ export function Editor({ song: initial, dirtyRef, onSave, onCancel, notation, sp
           />
           {invalidTempo && <div className="editor-errors">Enter a whole tempo from 20 to 400 or leave it blank.</div>}
           {invalidMusic && <div className="editor-errors">Not understood: {errors.slice(0, 8).join(', ')}</div>}
+          <details className="help">
+            <summary>Melody (optional)</summary>
+            <p className="muted">One bar per <code>|</code>. Notes: <code>C D E F G A B</code> with <code>#</code>/<code>b</code> and octave (<code>C4</code>, <code>F#5</code>; default 4). <code>.</code> = rest, <code>-</code> = hold. Top-level tokens share the bar; use <code>(...)</code> to subdivide a beat (8ths/16ths/triplets, mixable). Example: <code>C4 (D4 E4) F4 (G4 A4 B4 C5)</code>.</p>
+            <textarea className="chart-text" value={meta.melody} onChange={(e) => setMeta({ ...meta, melody: e.target.value })} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" placeholder={"C4 D4 E4 F4 | G4 - - . | A4 (B4 C5 D5) E5 - | D4 - C4 . |"} rows={4} />
+          </details>
           <details className="help">
             <summary>How to write a chart</summary>
             <ul>

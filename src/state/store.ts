@@ -235,6 +235,7 @@ export function mergePrefs(saved: SavedPrefs | undefined): AppPrefs {
   if (play.solo !== 'off' && play.solo !== 'trade') play.solo = DEFAULT_SETTINGS.solo
   if (!Array.isArray(play.soloists)) play.soloists = [...DEFAULT_SETTINGS.soloists]
   else play.soloists = play.soloists.map((v) => typeof v === 'string' ? v : '')
+  if (typeof play.melody !== 'boolean') play.melody = DEFAULT_SETTINGS.melody
   // the old default clicks (synthesized cowbell and rim) become the recorded sticks; a choice made since is kept
   if (prefs && (prefs.version ?? 1) < 2 && play.click1 === 'cowbell' && play.click2 === 'rim') {
     play.click1 = DEFAULT_SETTINGS.click1

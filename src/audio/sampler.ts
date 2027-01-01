@@ -81,8 +81,8 @@ export function choose(events: Ev[]): Set<string> {
 }
 
 // ---------- mixer ----------
-export const PLACE: Record<Track, number> = { chords: -0.12, pad: 0.1, bass: 0, drums: 0.05, solo: 0.14 }
-export const SEND: Record<Track, number> = { chords: 0.9, pad: 1, bass: 0.1, drums: 0.45, solo: 0.8 }
+export const PLACE: Record<Track, number> = { chords: -0.12, pad: 0.1, bass: 0, drums: 0.05, solo: 0.14, melody: -0.05 }
+export const SEND: Record<Track, number> = { chords: 0.9, pad: 1, bass: 0.1, drums: 0.45, solo: 0.8, melody: 0.6 }
 
 /** a small damped room: a few early reflections and a short dark tail */
 export function room(ctx: BaseAudioContext): AudioBuffer {
@@ -137,7 +137,7 @@ export const CEILING = Float32Array.from({ length: 4097 }, (_, i) => {
 /** a slider that feels even: half way is about 9 dB down */
 export const taper = (v: number) => Math.max(0, v) ** 1.5
 
-const GAIN: Record<Track, number> = { chords: 1.85, pad: 0.6, bass: 0.9, drums: 1.15, solo: 1.9 }
+const GAIN: Record<Track, number> = { chords: 1.85, pad: 0.6, bass: 0.9, drums: 1.15, solo: 1.9, melody: 1.8 }
 /** level into the glue compressor */
 const DRIVE = 3
 /** leaves room for the drums' peaks and a loud chorus */
@@ -157,6 +157,7 @@ const TONE: Record<string, Filter[]> = {
   pad: [['highpass', 170, 0], ['lowpass', 5200, 0]],
   bass: [['highpass', 34, 0], ['peaking', 95, 1.5, 0.9], ['peaking', 260, -1.5], ['peaking', 900, 2, 0.8]],
   solo: [['highpass', 38, 0], ['lowshelf', 160, 1.5], ['peaking', 1100, 1.5, 0.9], ['highshelf', 6500, 2]],
+  melody: [['highpass', 60, 0], ['lowshelf', 160, 1.2], ['peaking', 1800, 1.8, 0.9], ['highshelf', 5000, 1.5]],
   drums: [['peaking', 420, -2], ['highshelf', 7000, -3.5]],
 }
 
@@ -196,7 +197,7 @@ export function mixer(ctx: BaseAudioContext, s: PlaySettings, level = LEVEL, sty
   const inputs = {} as Mixer['in']
   const faders = {} as Record<Track, GainNode>
   const stems = {} as Mixer['stems']
-  for (const t of ['chords', 'pad', 'bass', 'drums', 'solo'] as Track[]) {
+  for (const t of ['chords', 'pad', 'bass', 'drums', 'solo', 'melody'] as Track[]) {
     const input = ctx.createGain()
     const fader = ctx.createGain()
     const pan = ctx.createStereoPanner()

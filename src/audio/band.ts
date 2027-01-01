@@ -13,6 +13,7 @@ import { countInClick, effectiveTempo, INSTRUMENTS, resolveStyle, type Ev, type 
 import type { Guitar } from './sounds'
 import { currentKeySeed, mulberry } from './practice'
 import { currentSoloSeed, isBassSolo, isDrumSolo, playSolo, soloIndexOf, soloInstFor, solosBar } from './solo'
+import { playMelody } from './melody'
 
 /** the instrument a track plays: '' when it is off */
 export function instrumentOf(s: PlaySettings, style: Performance['style'], track: 'chords' | 'pad' | 'bass'): string {
@@ -47,6 +48,7 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
   const chordInstEarly = instrumentOf(s, style, 'chords')
   const bassInstEarly = instrumentOf(s, style, 'bass')
   const soloInstAt = (b: Bar): string => soloInstFor(soloIndexOf(b, t.bars), s, chordInstEarly, bassInstEarly)
+  const melodyInst = s.melody && song.melody?.trim() && s.instruments.melody !== 'off' ? (s.instruments.melody || 'piano') : ''
 
   for (const b of t.bars) {
     const beats = new Set<number>()
@@ -62,6 +64,7 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
         const si = soloInstAt(b)
         if (si) v.solo = si
       }
+      if (melodyInst && (b.role === 'head' || b.role === 'out' || b.role === 'loop')) v.melody = true
       visuals.push(v)
     }
     const drumSolo = s.solo === 'trade' && solosBar(b) && isDrumSolo(soloInstAt(b))
@@ -112,7 +115,7 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
   const still = !!guitar && s.bossaGuitar !== 'free'
   const voicings = voice(hits, spans, chordInst || 'piano', s.rich, rand(2), guitar, still)
   const lag = pianoLag(bpm)
-  const note = (n: ChordNote | BassNote | { p: number; len: number; midi: number; vel: number; raw?: boolean; delay?: number; guitar?: Guitar; string?: number; stroke?: number }, track: 'chords' | 'pad' | 'bass' | 'solo', inst: string, late: number, loose: number, r: Rand) => {
+  const note = (n: ChordNote | BassNote | { p: number; len: number; midi: number; vel: number; raw?: boolean; delay?: number; guitar?: Guitar; string?: number; stroke?: number }, track: 'chords' | 'pad' | 'bass' | 'solo' | 'melody', inst: string, late: number, loose: number, r: Rand) => {
     const at = Math.max(0, time(n.p, n.raw) + late + ('delay' in n ? (n.delay ?? 0) : 0) + bell(r) * loose)
     const end = ring(n) ? at + 3.4 : time(n.p + n.len) + late
     // a low thumb note on an instrument that does not reach it goes up an octave
@@ -161,6 +164,10 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
       const base = { p: n.p, len: n.len, midi: n.midi, vel: n.vel, raw: n.raw }
       note(inst === 'guitar' ? { ...base, guitar: guitarFor(style), string: n.string, stroke: n.stroke } : base, 'solo', inst, pianoLag(bpmOf(n.bar)), 0.004, r)
     }
+  }
+  if (melodyInst) {
+    const r = rand(12)
+    for (const n of playMelody(song, t, s, melodyInst)) note({ p: n.p, len: n.len, midi: n.midi, vel: n.vel }, 'melody', melodyInst, pianoLag(bpmOf(n.bar)), 0.003, r)
   }
   if (s.instruments.drums !== 'off') {
     const r = rand(10)

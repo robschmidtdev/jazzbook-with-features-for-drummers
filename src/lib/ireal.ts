@@ -13,6 +13,7 @@ export interface Song {
   bpm: number // 0 = default
   repeats: number // 0 = default
   playlists?: string[]
+  melody?: string // melody notation (bars separated by |)
 }
 
 const MUSIC_PREFIX = '1r34LbKcu7'
