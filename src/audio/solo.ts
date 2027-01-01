@@ -47,6 +47,11 @@ export function isBassSolo(inst: string): boolean {
   return inst === 'bass' || inst === 'ebass'
 }
 
+/** a chorus where the band drops out and only a count click remains (user solos on drums) */
+export function isDrumSolo(inst: string): boolean {
+  return inst === 'drums'
+}
+
 export function solosBar(b: Bar): boolean {
   return b.role === 'solo' || b.role === 'loop'
 }
@@ -232,7 +237,7 @@ export function playSolo(t: Timeline, s: PlaySettings, chordInst: string, bassIn
     while (j + 1 < bars.length && bars[j + 1].chorus === b.chorus && solosBar(bars[j + 1])) j++
     const group = bars.slice(i, j + 1)
     const inst = soloInstFor(soloIndexOf(b, bars), s, chordInst, bassInst)
-    if (inst && inst !== 'off') {
+    if (inst && inst !== 'off' && !isDrumSolo(inst)) {
       const r = mulberry(hash(`${seed}/${b.chorus}/${inst}`))
       const slots = figures(group, spans, r)
       const line = pitches(slots, spans, inst, r)

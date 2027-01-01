@@ -84,7 +84,7 @@ function validSettings(s: PlaySettings, bars: number) {
   }
   if (!s.volumes || !s.instruments) return false
   if ((s.solo !== undefined && !['off', 'trade'].includes(s.solo)) || Object.keys(s.volumes).some(k => k !== 'solo' && !(tracks as readonly string[]).includes(k)) || Object.keys(s.instruments).some(k => k !== 'solo' && !(tracks as readonly string[]).includes(k))) return false
-  if (s.soloists !== undefined && (!Array.isArray(s.soloists) || s.soloists.some((id: unknown) => typeof id !== 'string' || (id && id !== 'off' && !(Object.hasOwn(INSTRUMENTS, id) && INSTRUMENTS[id].tracks.includes('solo')))))) return false
+  if (s.soloists !== undefined && (!Array.isArray(s.soloists) || s.soloists.some((id: unknown) => typeof id !== 'string' || (id && id !== 'off' && id !== 'drums' && !(Object.hasOwn(INSTRUMENTS, id) && INSTRUMENTS[id].tracks.includes('solo')))))) return false
   for (const t of tracks) {
     const id = s.instruments[t]
     if (!level(s.volumes[t]) || typeof id !== 'string') return false

@@ -353,7 +353,10 @@ export function PlayerPanel(props: PlayerProps) {
               {t.id === 'drums' ? (
                 <option value="kit">Drums</option>
               ) : t.id === 'solo' ? (
-                <option value="">Per chorus (auto)</option>
+                <>
+                  <option value="">Per chorus (auto)</option>
+                  <option value="drums">Drums (chorus solo)</option>
+                </>
               ) : (
                 Object.entries(INSTRUMENTS)
                   .filter(([, d]) => d.tracks.includes(t.id))
@@ -418,6 +421,7 @@ export function PlayerPanel(props: PlayerProps) {
             }}>
               <option value="">{i % 2 === 0 ? 'Keys (auto)' : 'Bass (auto)'}</option>
               {Object.entries(INSTRUMENTS).filter(([, d]) => d.tracks.includes('solo')).map(([id, d]) => <option key={id} value={id}>{d.name}</option>)}
+              <option value="drums">Drums (chorus solo)</option>
               <option value="off">Off</option>
             </select>
           </Row>

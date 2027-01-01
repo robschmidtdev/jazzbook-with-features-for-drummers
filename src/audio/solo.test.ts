@@ -178,3 +178,25 @@ test('soloists can be chosen per chorus, cycle, and include non-piano/bass instr
   expect(barsIn(bass, t, (b) => b.chorus === 2 && !b.trade).length).toBe(0)
   expect(barsIn(bass, t, (b) => b.chorus === 3 && !b.trade).length).toBeGreaterThan(50)
 })
+
+test('drums chorus solo: band silent, one click per bar on 1', () => {
+  const s: PlaySettings = { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 4, solo: 'trade', soloists: ['piano', 'drums'], metronome: false }
+  const perf = buildPerformance(leaves, s)
+  const t = timeline(s)
+  const solo = onTrack(perf.events, 'solo')
+  const bass = onTrack(perf.events, 'bass')
+  const chords = onTrack(perf.events, 'chords')
+  const drums = perf.events.filter((e) => e.kind === 'drum')
+  // chorus 2 (second solo chorus) is drums-only
+  expect(barsIn(solo, t, (b) => b.chorus === 2)).toHaveLength(0)
+  expect(barsIn(bass, t, (b) => b.chorus === 2 && !b.trade)).toHaveLength(0)
+  expect(barsIn(chords, t, (b) => b.chorus === 2 && !b.trade)).toHaveLength(0)
+  expect(barsIn(drums as any, t, (b) => b.chorus === 2 && !b.trade).length).toBeGreaterThan(0)
+  // one click per bar, on beat 1
+  const chorus2Bars = t.bars.filter((b) => b.chorus === 2 && !b.trade)
+  const clicks = drums.filter((e) => chorus2Bars.some((b) => Math.abs(e.time - b.time) < 0.02))
+  expect(clicks.length).toBe(chorus2Bars.length)
+  // other chorus still plays normally
+  expect(barsIn(solo, t, (b) => b.chorus === 1).length).toBeGreaterThan(30)
+  expect(barsIn(bass, t, (b) => b.chorus === 1 && !b.trade).length).toBeGreaterThan(30)
+})

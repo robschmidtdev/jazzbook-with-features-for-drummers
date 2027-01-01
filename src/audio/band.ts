@@ -12,7 +12,7 @@ import { buildTimeline, LEAD, tonic, type Bar, type Span, type Timeline } from '
 import { countInClick, effectiveTempo, INSTRUMENTS, resolveStyle, type Ev, type Performance, type PlaySettings, type Visual } from './engine'
 import type { Guitar } from './sounds'
 import { currentKeySeed, mulberry } from './practice'
-import { currentSoloSeed, isBassSolo, playSolo, soloIndexOf, soloInstFor, solosBar } from './solo'
+import { currentSoloSeed, isBassSolo, isDrumSolo, playSolo, soloIndexOf, soloInstFor, solosBar } from './solo'
 
 /** the instrument a track plays: '' when it is off */
 export function instrumentOf(s: PlaySettings, style: Performance['style'], track: 'chords' | 'pad' | 'bass'): string {
@@ -64,7 +64,11 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
       }
       visuals.push(v)
     }
-    if (s.metronome) {
+    const drumSolo = s.solo === 'trade' && solosBar(b) && isDrumSolo(soloInstAt(b))
+    if (drumSolo) {
+      // drum solo chorus: one click on 1 per bar, band silent
+      events.push({ time: b.time, kind: 'drum', drum: clickDrum(s.click1, true), vel: 0.8, click: true })
+    } else if (s.metronome) {
       for (let i = 0; i < b.n; i++) {
         if (s.clickBackbeat && i % 2 === 0) continue
         events.push({ time: b.time + (i * b.pulse * 60) / b.tempo, kind: 'drum', drum: clickDrum(i ? s.click2 : s.click1, i === 0), vel: i ? 0.62 : 0.8, click: true })
@@ -122,6 +126,7 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
     // the hand comes down as one: loosen each hit, not each note
     const loose = new Map<number, number>()
     for (const n of playChords(hits, spans, voicings, chordInst, rand(4), guitar, still)) {
+      if (s.solo === 'trade' && solosBar(n.bar) && isDrumSolo(soloInstAt(n.bar))) continue
       if (!loose.has(n.p)) loose.set(n.p, bell(r) * 0.007)
       note(n, 'chords', chordInst, (guitar ? 0.004 : lag) + loose.get(n.p)!, 0, r)
     }
@@ -129,15 +134,21 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
   const pad = instrumentOf(s, style, 'pad')
   if (pad) {
     const r = rand(5)
-    for (const n of playPad(t, pad, rand(6), closing)) note(n, 'pad', pad, 0, 0, r)
+    for (const n of playPad(t, pad, rand(6), closing)) {
+      if (s.solo === 'trade' && solosBar(n.bar) && isDrumSolo(soloInstAt(n.bar))) continue
+      note(n, 'pad', pad, 0, 0, r)
+    }
   }
   const bass = instrumentOf(s, style, 'bass')
   const line = playBass(t, rand(7), closing)
   if (bass) {
     const r = rand(8)
-    // in a bass solo chorus the solo line is the bass
+    // in a bass or drum solo chorus the walking bass sits out
     for (const n of line) {
-      if (s.solo === 'trade' && solosBar(n.bar) && !n.bar.trade && isBassSolo(soloInstAt(n.bar))) continue
+      if (s.solo === 'trade' && solosBar(n.bar)) {
+        const si = soloInstAt(n.bar)
+        if (isBassSolo(si) || isDrumSolo(si)) continue
+      }
       note(n, 'bass', bass, 0.002, 0.005, r)
     }
   }
@@ -154,6 +165,7 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
   if (s.instruments.drums !== 'off') {
     const r = rand(10)
     for (const d of playDrums(t, hits, line, !!style.brushes, rand(9), closing)) {
+      if (s.solo === 'trade' && solosBar(d.bar) && isDrumSolo(soloInstAt(d.bar))) continue
       const back = d.drum === 'snare' && (d.bar.groove === 'soul' || d.bar.groove === 'rnb') ? 0.009 : 0
       const at = time(d.p, d.raw) + back + (d.delay ?? 0) + bell(r) * (d.drum === 'ride' || d.drum === 'hat' ? 0.0025 : 0.004)
       const e: Ev & Touch = { time: Math.max(0, at), kind: 'drum', drum: d.drum, vel: d.vel }
