@@ -59,7 +59,7 @@ export interface PlaySettings {
   reverb: number
   /** a solo over the changes in solo choruses */
   solo: 'off' | 'trade'
-  /** instrument per solo chorus (by order): '' = auto, or an instrument id; cycles for extra choruses */
+  /** choice per solo chorus (by order): instrument id, 'trade:<id>' (trade fours with instrument), 'trade:melody' (trade fours with melody), 'drums', 'off'; cycles */
   soloists: string[]
   /** play the song melody on head choruses */
   melody: boolean
@@ -97,7 +97,7 @@ export const DEFAULT_SETTINGS: PlaySettings = {
   instruments: { chords: '', pad: '', bass: '', drums: '', solo: '', melody: 'piano' },
   volumes: { chords: 0.75, pad: 0.6, bass: 0.85, drums: 0.7, solo: 0.8, melody: 0.85 },
   solo: 'off',
-  soloists: ['', ''],
+  soloists: ['piano', 'bass'],
   melody: false,
   master: 0.8,
   reverb: 0.2,

@@ -13,7 +13,7 @@ import { countInClick, effectiveTempo, INSTRUMENTS, resolveStyle, type Ev, type 
 import type { Guitar } from './sounds'
 import { currentKeySeed, mulberry } from './practice'
 import { currentSoloSeed, isBassSolo, isDrumSolo, playSolo, soloIndexOf, soloInstFor, solosBar } from './solo'
-import { playMelody } from './melody'
+import { isTradeMelodyBar, playMelody, playTradeMelody } from './melody'
 
 /** the instrument a track plays: '' when it is off */
 export function instrumentOf(s: PlaySettings, style: Performance['style'], track: 'chords' | 'pad' | 'bass'): string {
@@ -49,6 +49,7 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
   const bassInstEarly = instrumentOf(s, style, 'bass')
   const soloInstAt = (b: Bar): string => soloInstFor(soloIndexOf(b, t.bars), s, chordInstEarly, bassInstEarly)
   const melodyInst = s.melody && song.melody?.trim() && s.instruments.melody !== 'off' ? (s.instruments.melody || 'piano') : ''
+  const melodyTradeInst = song.melody?.trim() && s.instruments.melody !== 'off' ? (s.instruments.melody || 'piano') : ''
 
   for (const b of t.bars) {
     const beats = new Set<number>()
@@ -65,11 +66,12 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
         if (si) v.solo = si
       }
       if (melodyInst && (b.role === 'head' || b.role === 'out' || b.role === 'loop')) v.melody = true
+      else if (melodyTradeInst && isTradeMelodyBar(b, t.bars, s)) v.melody = true
       visuals.push(v)
     }
     const drumSolo = s.solo === 'trade' && solosBar(b) && isDrumSolo(soloInstAt(b))
-    if (drumSolo) {
-      // drum solo chorus: one click on 1 per bar, band silent
+    if (drumSolo || b.trade) {
+      // drum solo chorus or trade-fours drum bars: one click on 1 per bar
       events.push({ time: b.time, kind: 'drum', drum: clickDrum(s.click1, true), vel: 0.8, click: true })
     } else if (s.metronome) {
       for (let i = 0; i < b.n; i++) {
@@ -168,6 +170,10 @@ export function build(song: Song, s: PlaySettings, startAt: number, firstPass: n
   if (melodyInst) {
     const r = rand(12)
     for (const n of playMelody(song, t, s, melodyInst)) note({ p: n.p, len: n.len, midi: n.midi, vel: n.vel }, 'melody', melodyInst, pianoLag(bpmOf(n.bar)), 0.003, r)
+  }
+  if (melodyTradeInst) {
+    const r = rand(13)
+    for (const n of playTradeMelody(song, t, s, melodyTradeInst)) note({ p: n.p, len: n.len, midi: n.midi, vel: n.vel }, 'melody', melodyTradeInst, pianoLag(bpmOf(n.bar)), 0.003, r)
   }
   if (s.instruments.drums !== 'off') {
     const r = rand(10)

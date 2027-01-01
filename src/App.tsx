@@ -1578,6 +1578,9 @@ export default function App() {
                   expected = error.current
                 }
               }
+              try {
+                await fetch('/api/melody', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: s.id, melody: s.melody ?? '' }) })
+              } catch { /* melodies.json update is best-effort (dev server) */ }
               if (currentRoute.current !== route || !parseHash().edit) return
               dirty.current = false
               if (route.song !== 'new' && history.state?.app && history.state?.edit) history.back()

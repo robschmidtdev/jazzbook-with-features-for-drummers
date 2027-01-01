@@ -32,15 +32,15 @@ export function soloIndexOf(bar: Bar, bars: Bar[]): number {
 }
 
 /** the instrument taking this solo chorus, by its position in the solo order */
-export function soloInstFor(index: number, settings: PlaySettings, chordInst: string, bassInst: string): string {
+export function soloInstFor(index: number, settings: PlaySettings, _chordInst: string, _bassInst: string): string {
   const global = settings.instruments.solo
   if (global === 'off') return ''
   if (global) return global
   const list = settings.soloists.length ? settings.soloists : DEFAULT_SETTINGS.soloists
   const pick = list[index % list.length] ?? ''
-  if (pick === 'off') return ''
-  if (pick) return pick
-  return index % 2 === 0 ? chordInst || 'piano' : bassInst || 'bass'
+  if (!pick || pick === 'off' || pick === 'trade:melody' || pick === 'trade') return ''
+  if (pick.startsWith('trade:')) return pick.slice(6)
+  return pick
 }
 
 export function isBassSolo(inst: string): boolean {

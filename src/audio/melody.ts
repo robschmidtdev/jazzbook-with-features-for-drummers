@@ -95,3 +95,40 @@ export function playMelody(song: Song, t: Timeline, s: PlaySettings, inst: strin
   }
   return out
 }
+
+/** open (non-drum) bars of a solo chorus set to trade fours with the melody ('trade' kept for older links/prefs) */
+export function isTradeMelodyBar(b: Bar, all: Bar[], s: PlaySettings): boolean {
+  if (b.role !== 'solo' || b.trade || s.solo !== 'trade' || !Array.isArray(s.soloists) || !s.soloists.length) return false
+  let n = 0
+  let seen = -1
+  for (const x of all) {
+    if (x.role !== 'solo' || x.chorus === seen) continue
+    seen = x.chorus
+    if (x.chorus === b.chorus) break
+    n++
+  }
+  const pick = s.soloists[n % s.soloists.length] ?? ''
+  return pick === 'trade:melody' || pick === 'trade'
+}
+
+/** plays the form's melody bars on the open bars of 'trade:melody' choruses, leaving drum trade bars silent */
+export function playTradeMelody(song: Song, t: Timeline, s: PlaySettings, inst: string): MelodyNote[] {
+  if (!song.melody?.trim() || !inst || inst === 'off') return []
+  const bars = parseMelody(song.melody)
+  if (!bars.length || !bars.some((b) => b.length)) return []
+  const indexInChorus = new Map<Bar, number>()
+  const counts = new Map<number, number>()
+  for (const b of t.bars) {
+    if (b.role !== 'solo') continue
+    const k = counts.get(b.chorus) ?? 0
+    indexInChorus.set(b, k)
+    counts.set(b.chorus, k + 1)
+  }
+  const out: MelodyNote[] = []
+  for (const b of t.bars) {
+    if (!isTradeMelodyBar(b, t.bars, s)) continue
+    const mi = indexInChorus.get(b) ?? 0
+    for (const n of placeForBar(b, bars[mi % bars.length], b.transpose, inst)) out.push(n)
+  }
+  return out
+}

@@ -179,6 +179,69 @@ test('soloists can be chosen per chorus, cycle, and include non-piano/bass instr
   expect(barsIn(bass, t, (b) => b.chorus === 3 && !b.trade).length).toBeGreaterThan(50)
 })
 
+test('Trade Fours (Melody) plays the matching form melody bars on open bars only, even with Head with melody off', () => {
+  const names = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
+  const basePc = [0, 2, 4, 5, 7, 9, 11]
+  const melody = Array.from({ length: 32 }, (_, i) => `${names[i % 7]}4`).join(' | ')
+  const tune: Song = { ...leaves, melody }
+  const s: PlaySettings = {
+    ...DEFAULT_SETTINGS, countIn: 'off', repeats: 5, solo: 'trade',
+    soloists: ['guitar', 'trade:melody', 'vibes'], trade4: false, arrange: false, melody: false,
+    instruments: { ...DEFAULT_SETTINGS.instruments, melody: 'vibes' },
+  }
+  const style = resolveStyle(tune, s)
+  const t = buildTimeline(tune, s, style, effectiveTempo(tune, s), { startAt: 0, firstPass: 0, tempoOrigin: 0 })
+  const perf = buildPerformance(tune, s)
+  const solo = onTrack(perf.events, 'solo')
+  const mel = onTrack(perf.events, 'melody')
+  // only the 2nd solo chorus (soloists[1]) trades fours
+  expect(t.bars.filter((b) => b.role === 'solo' && b.chorus !== 2 && b.trade)).toHaveLength(0)
+  const ch2 = t.bars.filter((b) => b.chorus === 2).sort((a, b) => a.p - b.p)
+  for (let i = 0; i < ch2.length; i++) {
+    expect(ch2[i].trade).toBe(Math.floor(i / 4) % 2 === 1)
+    expect(ch2[i].tradeBar).toBe(i % 4)
+  }
+  // no generated solo in the melody-trade chorus; other solo choruses use their chosen instrument
+  expect(barsIn(solo, t, (b) => b.chorus === 2)).toHaveLength(0)
+  expect(barsIn(solo, t, (b) => b.chorus === 1).length).toBeGreaterThan(30)
+  expect(new Set(barsIn(solo, t, (b) => b.chorus === 1).map((e) => e.inst))).toEqual(new Set(['guitar']))
+  // melody plays on every open bar with the melody of that form bar, and never on drum trade bars
+  expect(barsIn(mel, t, (b) => b.trade)).toHaveLength(0)
+  expect(barsIn(mel, t, (b) => b.chorus !== 2)).toHaveLength(0)
+  const open = ch2.filter((b) => !b.trade)
+  expect(barsIn(mel, t, (b) => b.chorus === 2 && !b.trade)).toHaveLength(open.length)
+  for (const b of open) {
+    const mi = ch2.indexOf(b)
+    const notes = barsIn(mel, t, (bar) => bar === b)
+    expect(notes.length).toBeGreaterThan(0)
+    expect(notes[0].inst).toBe('vibes')
+    expect(notes[0].midi % 12).toBe((basePc[mi % 7] + b.transpose + 120) % 12)
+  }
+  // open bars of that chorus are flagged as melody in visuals, drum bars as trade
+  expect(perf.visuals.some((v) => v.melody && v.chorus === 2)).toBe(true)
+  expect(perf.visuals.some((v) => v.trade && v.chorus === 2)).toBe(true)
+})
+
+test('trade fours work with a specific instrument per chorus', () => {
+  const s: PlaySettings = { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 5, solo: 'trade', soloists: ['trade:bass', 'trade:guitar', 'trade:vibes'], trade4: false, arrange: false }
+  const t = timeline(s)
+  const perf = buildPerformance(leaves, s)
+  const solo = onTrack(perf.events, 'solo')
+  const bass = onTrack(perf.events, 'bass')
+  expect(t.bars.some((b) => b.role !== 'solo' && b.trade)).toBe(false)
+  for (const [ch, inst] of [[1, 'bass'], [2, 'guitar'], [3, 'vibes']] as const) {
+    const chBars = t.bars.filter((b) => b.chorus === ch)
+    for (let i = 0; i < chBars.length; i++) expect(chBars[i].trade).toBe(Math.floor(i / 4) % 2 === 1)
+    expect(barsIn(solo, t, (b) => b.trade)).toHaveLength(0)
+    const played = barsIn(solo, t, (b) => b.chorus === ch)
+    expect(played.length).toBeGreaterThan(30)
+    expect(new Set(played.map((e) => e.inst))).toEqual(new Set([inst]))
+  }
+  // bass solo trading sits out walking bass, guitar trading keeps walking bass on non-trade bars
+  expect(barsIn(bass, t, (b) => b.chorus === 1)).toHaveLength(0)
+  expect(barsIn(bass, t, (b) => b.chorus === 2 && !b.trade).length).toBeGreaterThan(30)
+})
+
 test('drums chorus solo: band silent, one click per bar on 1', () => {
   const s: PlaySettings = { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 4, solo: 'trade', soloists: ['piano', 'drums'], metronome: false }
   const perf = buildPerformance(leaves, s)
@@ -199,4 +262,27 @@ test('drums chorus solo: band silent, one click per bar on 1', () => {
   // other chorus still plays normally
   expect(barsIn(solo, t, (b) => b.chorus === 1).length).toBeGreaterThan(30)
   expect(barsIn(bass, t, (b) => b.chorus === 1 && !b.trade).length).toBeGreaterThan(30)
+})
+
+test('all trade fours variants click beat 1 of the drum trade bars', () => {
+  const variants: Partial<PlaySettings>[] = [
+    { trade4: true, arrange: true, solo: 'trade', soloists: ['piano', 'bass'] },
+    { trade4: false, arrange: false, solo: 'trade', soloists: ['trade:melody', 'piano'] },
+    { trade4: false, arrange: false, solo: 'trade', soloists: ['trade:vibes', 'trade:guitar'] },
+  ]
+  for (const patch of variants) {
+    const s: PlaySettings = { ...DEFAULT_SETTINGS, countIn: 'off', repeats: 4, metronome: false, ...patch }
+    const perf = buildPerformance(leaves, s)
+    const t = timeline(s)
+    const tradeBars = t.bars.filter((b) => b.trade)
+    expect(tradeBars.length).toBeGreaterThan(0)
+    const clicks = perf.events.filter((e) => e.kind === 'drum' && e.click)
+    expect(clicks.length).toBe(tradeBars.length)
+    for (const b of tradeBars) {
+      const inBar = clicks.filter((e) => e.time >= b.time - 1e-3 && e.time < b.time + (b.beats * 60) / b.tempo - 1e-3)
+      expect(inBar).toHaveLength(1)
+      expect(inBar[0].time).toBeCloseTo(b.time, 6)
+      expect(inBar[0].kind === 'drum' && inBar[0].drum).toBe('sticks')
+    }
+  }
 })

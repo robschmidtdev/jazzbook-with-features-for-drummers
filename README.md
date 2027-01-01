@@ -1,97 +1,90 @@
 <img src="public/icon-192.png" width="72" alt="" align="left" />
 
-# Jazzbook
+# Jazzbook — Solo & Melody Fork
 
-[Open Jazzbook](https://jazzbook.app) to play along with jazz standards in your browser. Pick a tune, set the key and tempo, and follow the highlighted bars as the band plays. It’s free, works on phones, tablets and computers, and needs no account.
+This repository is a fork of [ytkimirti/jazzbook](https://github.com/ytkimirti/jazzbook) that adds **per-chorus solo instruments, flexible trade fours and editable melodies played on the head**.
 
-![Autumn Leaves playing in G minor at 120 bpm, with the Jam Session Top 200 playlist on the left and the band mixer on the right](docs/screenshots/desktop.png)
+For everything from the original project — chord chart library, playlists, search by chords, practice tools (loops, harmony map, tempo ramps, key cycling), recordings, history, importing/exporting, sharing setlists, offline use, keyboard shortcuts, running locally, credits and license — please see the **[original README](https://github.com/ytkimirti/jazzbook#readme)** and **[ytkimirti/jazzbook](https://github.com/ytkimirti/jazzbook)**.
 
-## Practice a ii–V–I
+## Features added in this fork
 
-1. Open [All The Things You Are](https://jazzbook.app/#s=b1oah57d) and choose **Practice → Harmony**.
-2. Select **Loop bars 2–4** to repeat B♭m7, E♭7 and A♭maj7. Try playing just the thirds and sevenths shown in the harmonic map.
-3. Tap the chart to clear the loop. To repeat a different passage, drag across the bars. On a touchscreen, hold the first bar, then drag.
+### 1. Solo choruses with per-chorus instruments
 
-<p align="center">
-  <img src="docs/screenshots/harmony.png" width="45%" alt="Harmony shows the thirds and sevenths of the ii–V–I in A-flat and a button to loop bars 2 to 4" />
-  <img src="docs/screenshots/phone.png" width="45%" alt="All The Things You Are on a phone with bars 2 to 4 highlighted during playback" />
-</p>
+Turn **Solo** to **On** in the player panel to give a tune an improvised solo section between the first head and the last head.
 
-To find the same progression in other tunes, choose **Find by chords** on the home screen and enter `ii V I`. Jazzbook searches in every key.
+- **One dropdown per solo chorus** (`Chorus 1`, `Chorus 2`, …) chooses who plays that chorus:
+  - **Any solo instrument**: Piano, Electric Piano, Guitar, Vibraphone, Organ, Acoustic Bass or Electric Bass. Lines are generated over the chord changes on swung eighths.
+  - **Trade Fours (Melody)** and **Trade fours with \<Instrument\>** (see below).
+  - **Drums (chorus solo)**: the whole band drops out for that chorus so you can solo on drums yourself. Only a single click on beat 1 of each bar remains (using the **Beat 1** click sound from *Count-in and click*, Sticks by default). Walking bass, comping, pad and melodic solos sit out.
+  - **Off**: no solo instrument plays in this chorus (the band keeps playing normally).
+  - **Pick instrument** (empty entry): no solo is played — there is no automatic keys/bass fallback.
+- **Number of solo choruses follows `repeats`:** the first and last chorus play the head/melody, so a tune with `repeats = 4` has **2 solo choruses** (`repeats - 2`). In **Loop** mode or with **until stopped** (`repeats = 0`) there is no chorus limit from `repeats`. If `repeats` leaves no solo choruses, a short hint explains why.
+- **`+ chorus` / `remove last`** adjust how many chorus entries are configured (defaults alternate Piano, Bass). Entries cycle if fewer are listed than there are solo choruses.
+- **Bass solos** (Acoustic or Electric Bass) replace the walking bass during their solo chorus; other solo instruments keep the walking bass on non-trade bars.
 
-## Play along
+### 2. Trade fours — three variants, all with a beat-1 stick sound
 
-- **Find a tune.** Browse 2,500+ chord charts and exercises, including the Jam Session Top 200 and First Tunes for Beginners. The charts show chord changes only, without melodies or lyrics.
-- **Choose your part.** Select **I play…** on the home screen. Choose piano to hear just bass and drums, or trumpet to read a B♭ part. Adjust the mix, style, count-in and metronome in the player.
-- **Work up to tempo.** Increase the tempo each chorus, cycle through keys or hide the chords in memorize mode. **Reset** restores the song’s original tempo, key, repeats and style while keeping your chart edits.
-- **Check your progress.** Record an audio or video take to hear yourself with the band. Open **History** to see practice time, tempos and completed choruses.
+You can trade four-bar phrases with the drums in three ways:
 
-## Write charts and share a set
+1. **Global checkbox `Trade fours with drums`** (Arrangement, requires **Arrange** on and no loop): four bars soloist, four bars drums, in every solo chorus between the first and last head. Fours run continuously across the chorus.
+2. **Per chorus: `Trade Fours (Melody)`** (`trade:melody`): only the solo choruses with this option trade fours. On the **open four-bar blocks** you hear **the song's melody** (on the melody instrument, piano by default) together with the band — no improvised solo line is generated in that chorus.
+   - The melody plays the **form bars belonging to those positions** (e.g. melody bars 1–4, then 9–12, …), so each melody phrase lands on its matching chords; the drum trade bars stay free of melody notes.
+   - Plays on the **`melody` track** with `instruments.melody` (default piano), **independently of the `Head with melody` checkbox** — it works even when the head melody is off. Its volume follows the **Melody / Solo** slider.
+   - The option is **disabled until the song has a melody** (enter one in the editor under **Melody (optional)**). If melody is switched off on the track (`instruments.melody: 'off'`), the open bars play just the band.
+   - Older saved settings or share links with the retired `'trade'` value are migrated to `'trade:melody'`.
+3. **Per chorus: `Trade fours with <Instrument>`** (`Trade fours with Piano`, `…with Acoustic Bass`, `…with Guitar`, etc.): only that solo chorus trades fours, and the chosen instrument improvises the solo bars (alongside the band).
 
-Type a chart as plain text or use the chord keypad. The preview updates as you write. For example, `[A] 4/4 Cmaj7 | Am7 | Dm7 G7 | Cmaj7 |` puts two chords in the third bar.
+Details of all variants:
 
-![Blue Bossa in the editor, with the chord keypad and plain text on the left and the chart preview on the right](docs/screenshots/editor.png)
+- **On the drums' four-bar trade bars**, chords, pad, walking bass and melodic solo notes drop out and the drummer plays a solo.
+- **On the open bars**, the full band and the solo instrument play together.
+- **Per-chorus trade fours work without Arrange** (as long as **Solo** is on and you are not looping); the global checkbox requires Arrange.
+- **Stick sound on beat 1 in every trade fours variant:** every drum trade bar gets one accented click on beat 1 — the exact same click as in `Drums (chorus solo)` — so beat 1 stays clear during the drummer's solo. It uses the **Beat 1** click sound (Sticks by default). Non-trade bars are unaffected (the metronome setting still applies there).
 
-- **Bring your own music.** Paste an `irealb://` link to import a song or playlist. To read a PDF or image alongside the backing, open **Practice → Sheet music**.
-- **Share a setlist.** Open a playlist and choose **Share**. Anyone with the link can open the songs in order without signing in. Choose **Perform** for a full-screen chart.
-- **Share a practice session.** Use **Practice → Share practice session** to send a tune with your loop, tempo, key and mix. You can also print a chart, save it as a PDF or export the backing as MIDI or WAV.
+### 3. Head with melody (editable melody per song)
 
-## Offline use and sync
+Songs can now carry an optional melody alongside their chord chart, and the band can play it on the head.
 
-You can install Jazzbook from your browser. Open it online first and give the instrument samples time to download before practicing offline.
+- **Enter a melody in the editor:** open the chart editor and expand **Melody (optional)**. An inline help text explains the syntax and shows an example.
+- **Melody notation:**
+  - `|` separates bars.
+  - Notes are `C`–`G` (upper or lower case) with optional `#` or `b` and optional octave (default 4), e.g. `C4`, `F#5`, `Bb3`.
+  - `.` or `r` is a rest; `-` or `_` holds (ties) the previous note.
+  - Top-level tokens in a bar share the bar's length evenly (`C4 E4 G4 F4` in 4/4 = four quarter notes).
+  - Parentheses `(...)` subdivide a single slot recursively, so eighths, triplets, sixteenths and mixed groupings can be combined: `C4 (D4 E4) F4 (G4 A4 B4 C5)` or `C4 (D4 (E4 F4) G4)`.
+- **`Head with melody` checkbox** in the player's Arrangement section (enabled once the song has a melody):
+  - Plays the melody on **first head, final head and loop bars** (`head`, `out`, `loop`), not in solo choruses.
+  - Each chorus starts from the first bar of the melody; if the melody is shorter than the form it cycles through to fill the form.
+  - Follows key/transpose settings and folds notes into the instrument's range. Defaults to piano (`instruments.melody` in settings/share links can pick another melody-capable instrument).
+  - Rendered on its own `melody` track with its own stereo placement, EQ, reverb send and MIDI channel (also included in WAV/MIDI export).
+- **Simplified mixer:** the mixer lists only **Chords, Pad, Bass, Drums** plus a single **Melody / Solo** volume slider that controls both melody and solo volume together. **Reset** restores these defaults.
 
-Jazzbook saves your library on this device. Use **Settings** to back it up to a file or sign in to sync favorites, playlists, songs and edits across devices. Recordings and attached sheet music stay on the device. [Privacy details](https://jazzbook.app/privacy)
+#### Saving and loading melodies
 
-## Keyboard shortcuts
-
-| Action | Keys |
-| --- | --- |
-| Search | `/`, `Ctrl+F` or `⌘F` |
-| Browse results without interrupting playback | `↑` or `↓`, then `Enter` to open |
-| Play or stop | `Space` |
-| Transpose by a semitone | `-` or `+` |
-| Change tempo by 5 bpm | `[` or `]` |
-| Toggle favorite or memorize mode | `F` or `M`, respectively |
-| Edit and save a chart | `E`, then `Ctrl+S` or `⌘S` |
-| Show all shortcuts | `?` |
+- **Local song storage (IndexedDB):** saving in the editor stores `song.melody` on the local song, so your edits are always kept on the device/browser you edited in.
+- **`public/data/melodies.json`:** built-in library songs read their melodies from this file at startup (a map of `songId` to melody text; a sample melody (wrong on purpose) for Blue Bossa, `b1f62c0f`, is included). Clearing a melody removes its entry.
+- **Dev API endpoint:** `api/melody.ts` handles `POST /api/melody` (wired into the Vite dev server via `scripts/vite-api.ts`). Saving a song in the editor automatically posts `{ id, melody }` so built-in chart melodies are written straight into `public/data/melodies.json`.
+  - Works persistently when running locally with `bun run dev`.
+  - On serverless deployments (e.g. Vercel) the filesystem is ephemeral, so `melodies.json` is not permanently changed there; the IndexedDB copy on your device still keeps your melody.
+- **Share links:** band session links (`#band=...`) carry the `Head with melody` on/off flag, melody/solo volumes, melody/solo instrument overrides and `soloists` choices (including `trade:melody` and `trade:<id>`; legacy `trade` is read as `trade:melody`). The melody **note text itself is not embedded** in share links — distribute `public/data/melodies.json` (or the exported song data) to share the notes with others.
 
 ## Run locally
 
-Jazzbook uses React, TypeScript, Vite and Web Audio. The repository includes the chart library and samples. You can run the player and editor without credentials.
+Same setup as the original project (see [original README](https://github.com/ytkimirti/jazzbook#run-locally)):
 
 ```sh
 bun install
 bun run dev
 ```
 
-Run `bun test --timeout 30000` for the test suite, including checks across the full library. Run `bun run build` to typecheck and build for production.
+Useful checks after touching audio or sharing code:
 
-### Optional sign-in and sync
+```sh
+bun test src/audio/solo.test.ts src/lib/bandLink.test.ts src/audio/arrangement.test.ts
+bun run build
+bun run lint
+```
 
-The Vite dev server also serves the functions in [api/](api/). To test sign-in, set `VITE_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in `.env.local`. For sync, use `JB_MEMORY_STORE=1` for temporary local storage or set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for persistent storage. Restart the dev server after changing these values.
+## Credits & License
 
-### Rebuild the library and sounds
-
-- `bun scripts/build-data.ts --playlists` refreshes [exercises](src/data/exercises.ts), [playlists](src/data/playlists.ts) and [community charts](data/community-charts.json) in [the bundled library](public/data/library.json). Each community chart links to its source on the iReal Pro forums.
-- `bun scripts/build-data.ts main-playlists.html` rebuilds the full library from a saved HTML page containing the community’s `irealb://` playlist links.
-- `bun scripts/build-samples.ts` downloads and encodes missing samples of the bass, the drum kit and the other instruments. It requires FFmpeg.
-- `bun scripts/build-voices.ts` does the same for the piano, Rhodes, guitars and brushes in `public/samples/v4`. It also requires unzip and downloads about 1.5 GB.
-- `TRANSCRIPTIONS=<folder> bun scripts/learn/build.ts` relearns the band’s voicings, walking lines and swing feel from transcriptions into [learned.ts](src/audio/learned.ts). `TRANSCRIPTIONS=<folder> bun scripts/learn/phrases.ts` relearns its comping rhythms into [phrases.ts](src/audio/phrases.ts). `bun scripts/learn/check.ts` compares the band with the recordings.
-
-## Credits
-
-- Piano: [Salamander Grand Piano v3](https://github.com/sfzinstruments/SalamanderGrandPiano) by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
-- Electric piano: [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeff Learman ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), a 1977 Rhodes Mark I.
-- Nylon and steel-string guitar: [Meta Nylon Guitar and Meta Steel Guitar](https://github.com/facebookincubator/Meta-open-sound) (CC0).
-- Archtop guitar: [Shinyguitar](https://github.com/sfzinstruments/karoryfer.shinyguitar) by Karoryfer Samples (CC0).
-- Brushes: [Big Rusty Drums](https://github.com/sfzinstruments/karoryfer.big-rusty-drums) by Karoryfer Samples (CC0), with the squeaks taken out.
-- The piano, electric piano, guitars and brushes are trimmed, retuned, level-matched and encoded as MP3 by [build-voices.ts](scripts/build-voices.ts).
-- Acoustic bass: [Meatbass](https://github.com/sfzinstruments/karoryfer.meatbass) by Karoryfer Samples (CC0). Jazzbook retunes and level-matches three pizzicato takes at each of three dynamics.
-- Other instruments: MusyngKite soundfont (CC BY-SA 3.0), rendered by [gleitz/midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts). The derived samples in `public/samples` keep that license.
-- Drums and percussion: [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios and Karoryfer Samples (CC0). The Beep click is synthesized.
-- Count-in sticks: [Drumsticks small room](https://freesound.org/people/voxlab/sounds/653344/) takes 1, 2, 6, 7 and 8 by voxlab on Freesound (CC0).
-- Chord font: Open Sans (SIL Open Font License).
-
-## License
-
-The code is licensed under the [MIT License](LICENSE). The sounds and the font keep their own licenses, listed under Credits.
+Unchanged from the original project — see [Credits](https://github.com/ytkimirti/jazzbook#credits) and [License](https://github.com/ytkimirti/jazzbook#license) (MIT for code; sounds and font keep their own licenses).

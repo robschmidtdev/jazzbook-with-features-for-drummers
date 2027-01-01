@@ -234,7 +234,7 @@ export function mergePrefs(saved: SavedPrefs | undefined): AppPrefs {
   play.volumes = { ...DEFAULT_SETTINGS.volumes, ...play.volumes }
   if (play.solo !== 'off' && play.solo !== 'trade') play.solo = DEFAULT_SETTINGS.solo
   if (!Array.isArray(play.soloists)) play.soloists = [...DEFAULT_SETTINGS.soloists]
-  else play.soloists = play.soloists.map((v) => typeof v === 'string' ? v : '')
+  else play.soloists = play.soloists.map((v, i) => v === 'trade' ? 'trade:melody' : typeof v === 'string' && v ? v : (i % 2 === 0 ? 'piano' : 'bass'))
   if (typeof play.melody !== 'boolean') play.melody = DEFAULT_SETTINGS.melody
   // the old default clicks (synthesized cowbell and rim) become the recorded sticks; a choice made since is kept
   if (prefs && (prefs.version ?? 1) < 2 && play.click1 === 'cowbell' && play.click2 === 'rim') {
@@ -324,7 +324,10 @@ async function load() {
   const lib = (await res.json()) as {
     songs: [string, string, string, string, number, string, string, number, number, string][]
     playlists: { id?: string; name: string; songs: number[]; source?: string; sourceLabel?: string; note?: string; about?: string[]; sources?: { label: string; url: string }[] }[]
+    melodies?: Record<string, string>
   }
+  const melRes = await fetch('/data/melodies.json').catch(() => null)
+  const melodies = melRes?.ok ? ((await melRes.json().catch(() => ({}))) as Record<string, string>) : ((lib as { melodies?: Record<string, string> }).melodies ?? {})
   // read saved data after the download so a save from another tab meanwhile isn't lost
   const { user, prefs } = await readData()
   const builtin: Song[] = lib.songs.map((r) => ({
@@ -338,6 +341,7 @@ async function load() {
     groove: r[6],
     bpm: r[7],
     repeats: r[8],
+    melody: typeof melodies[r[9]] === 'string' && melodies[r[9]].trim() ? melodies[r[9]] : undefined,
   }))
   const builtinPlaylists: Playlist[] = lib.playlists.map((p, i) => ({
     id: p.id ?? `bp${i}`,

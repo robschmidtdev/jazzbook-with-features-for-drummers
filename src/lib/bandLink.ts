@@ -84,7 +84,11 @@ function validSettings(s: PlaySettings, bars: number) {
   }
   if (!s.volumes || !s.instruments) return false
   if ((s.solo !== undefined && !['off', 'trade'].includes(s.solo)) || Object.keys(s.volumes).some(k => k !== 'solo' && k !== 'melody' && !(tracks as readonly string[]).includes(k)) || Object.keys(s.instruments).some(k => k !== 'solo' && k !== 'melody' && !(tracks as readonly string[]).includes(k))) return false
-  if (s.soloists !== undefined && (!Array.isArray(s.soloists) || s.soloists.some((id: unknown) => typeof id !== 'string' || (id && id !== 'off' && id !== 'drums' && !(Object.hasOwn(INSTRUMENTS, id) && INSTRUMENTS[id].tracks.includes('solo')))))) return false
+  if (s.soloists !== undefined && (!Array.isArray(s.soloists) || s.soloists.some((id: unknown) => {
+    if (typeof id !== 'string' || !id || id === 'off' || id === 'drums' || id === 'trade' || id === 'trade:melody') return false
+    const inst = id.startsWith('trade:') ? id.slice(6) : id
+    return !(Object.hasOwn(INSTRUMENTS, inst) && INSTRUMENTS[inst].tracks.includes('solo'))
+  }))) return false
   if (s.melody !== undefined && typeof s.melody !== 'boolean') return false
   for (const t of tracks) {
     const id = s.instruments[t]
@@ -144,7 +148,7 @@ export function readBandLink(hash: string, library: Song[] = []): BandSession | 
     const complete: PlaySettings = {
       ...settings,
       solo: settings.solo === 'trade' ? 'trade' : 'off',
-      soloists: Array.isArray(settings.soloists) ? settings.soloists : [...DEFAULT_SETTINGS.soloists],
+      soloists: Array.isArray(settings.soloists) ? settings.soloists.map((v: unknown, i: number) => v === 'trade' ? 'trade:melody' : typeof v === 'string' && v ? v : (i % 2 === 0 ? 'piano' : 'bass')) : [...DEFAULT_SETTINGS.soloists],
       melody: typeof settings.melody === 'boolean' ? settings.melody : DEFAULT_SETTINGS.melody,
       instruments: { ...DEFAULT_SETTINGS.instruments, ...settings.instruments },
       volumes: { ...DEFAULT_SETTINGS.volumes, ...settings.volumes },

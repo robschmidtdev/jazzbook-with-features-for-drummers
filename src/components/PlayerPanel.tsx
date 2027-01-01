@@ -79,8 +79,6 @@ const TRACKS: { id: Track; name: string }[] = [
   { id: 'pad', name: 'Pad' },
   { id: 'bass', name: 'Bass' },
   { id: 'drums', name: 'Drums' },
-  { id: 'solo', name: 'Solo' },
-  { id: 'melody', name: 'Melody' },
 ]
 
 const PRACTICE_TEMPO = [
@@ -179,7 +177,7 @@ export function Transport({ song, settings, onChange, onPlay, onStop, playing, l
   return (
     <div className="transport">
       <div className="transport-buttons">
-        <div className="chorus-info">{playing && visual ? (visual.intro ? 'Intro' : visual.order < 0 ? `Count-in ${visual.beat + 1}` : visual.loop ? `Loop ${visual.chorus + 1}` : `Chorus ${visual.chorus + 1}${settings.repeats ? `/${settings.repeats}` : ''}${visual.trade ? ' · Drums' : ''}${visual.solo ? ' · Solo' : ''}`) : ''}</div>
+        <div className="chorus-info">{playing && visual ? (visual.intro ? 'Intro' : visual.order < 0 ? `Count-in ${visual.beat + 1}` : visual.loop ? `Loop ${visual.chorus + 1}` : `Chorus ${visual.chorus + 1}${settings.repeats ? `/${settings.repeats}` : ''}${visual.trade ? ' · Drums' : ''}${visual.solo ? ' · Solo' : ''}${visual.melody ? ' · Melody' : ''}`) : ''}</div>
         <button className={`tp-play${playing ? ' on' : ''}`} onClick={playing ? onStop : onPlay} aria-label={playing ? 'Stop' : 'Play'} title={playing ? 'Stop (Space)' : 'Play (Space)'}>
           {loading ? (
             <span className="spinner" />
@@ -255,6 +253,8 @@ export function PlayerPanel(props: PlayerProps) {
   const unmarked = style.switches === 'section' && !/\*[A-Z]/.test(song.music)
   const [exporting, setExporting] = useState('')
   const groups = [...new Set(STYLES.map((s) => s.group))]
+  const maxSoloChoruses = settings.loop || settings.repeats <= 0 ? 99 : Math.max(0, settings.repeats - 2)
+  const soloists = (settings.soloists.length ? settings.soloists : ['piano', 'bass']).slice(0, maxSoloChoruses || 1)
   const instFor = (t: Track) => {
     const v = settings.instruments[t]
     if (v) return v
@@ -354,11 +354,6 @@ export function PlayerPanel(props: PlayerProps) {
             <select className="popup" value={instFor(t.id)} onChange={(e) => onChange({ instruments: { ...settings.instruments, [t.id]: e.target.value } }, true)} aria-label={t.name}>
               {t.id === 'drums' ? (
                 <option value="kit">Drums</option>
-              ) : t.id === 'solo' ? (
-                <>
-                  <option value="">Per chorus (auto)</option>
-                  <option value="drums">Drums (chorus solo)</option>
-                </>
               ) : (
                 Object.entries(INSTRUMENTS)
                   .filter(([, d]) => d.tracks.includes(t.id))
@@ -370,9 +365,12 @@ export function PlayerPanel(props: PlayerProps) {
               )}
               <option value="off">{t.name}: Off</option>
             </select>
-            <Range label={`${t.name} volume`} value={settings.volumes[t.id] ?? settings.volumes.solo ?? 0.8} onChange={(v) => onChange({ volumes: { ...settings.volumes, [t.id]: v } }, false)} />
+            <Range label={`${t.name} volume`} value={settings.volumes[t.id] ?? 0.8} onChange={(v) => onChange({ volumes: { ...settings.volumes, [t.id]: v } }, false)} />
           </div>
         ))}
+        <Row label="Melody / Solo">
+          <Range label="Melody / Solo volume" value={settings.volumes.solo ?? 0.8} onChange={(v) => onChange({ volumes: { ...settings.volumes, solo: v, melody: v } }, false)} />
+        </Row>
         <Row label="Reverb">
           <Range label="Reverb" max={0.8} value={settings.reverb} onChange={(v) => onChange({ reverb: v }, false)} />
         </Row>
@@ -414,24 +412,27 @@ export function PlayerPanel(props: PlayerProps) {
             <button className={settings.solo === 'trade' ? 'on' : ''} onClick={() => onChange({ solo: 'trade' }, true)}>On</button>
           </div>
         </Row>
-        {settings.solo === 'trade' && (settings.soloists.length ? settings.soloists : ['', '']).map((pick, i) => (
+        {settings.solo === 'trade' && maxSoloChoruses === 0 && <div className="muted">No solo choruses (first and last chorus play the melody).</div>}
+        {settings.solo === 'trade' && maxSoloChoruses > 0 && soloists.map((pick, i) => (
           <Row key={i} label={`Chorus ${i + 1}`}>
             <select className="popup" aria-label={`Solo chorus ${i + 1}`} value={pick} onChange={(e) => {
-              const list = [...(settings.soloists.length ? settings.soloists : ['', ''])]
+              const list = [...soloists]
               list[i] = e.target.value
               onChange({ soloists: list }, true)
             }}>
-              <option value="">{i % 2 === 0 ? 'Keys (auto)' : 'Bass (auto)'}</option>
+              <option value="" disabled>Pick instrument</option>
               {Object.entries(INSTRUMENTS).filter(([, d]) => d.tracks.includes('solo')).map(([id, d]) => <option key={id} value={id}>{d.name}</option>)}
+              {Object.entries(INSTRUMENTS).filter(([, d]) => d.tracks.includes('solo')).map(([id, d]) => <option key={`trade-${id}`} value={`trade:${id}`}>Trade fours with {d.name}</option>)}
+              <option value="trade:melody" disabled={!song.melody?.trim()} title={song.melody?.trim() ? 'Trade fours with the melody on the open bars' : 'Enter a melody in the editor first'}>Trade Fours (Melody)</option>
               <option value="drums">Drums (chorus solo)</option>
               <option value="off">Off</option>
             </select>
           </Row>
         ))}
-        {settings.solo === 'trade' && (
+        {settings.solo === 'trade' && maxSoloChoruses > 1 && (
           <div className="checks">
-            <button className="link" onClick={() => onChange({ soloists: [...(settings.soloists.length ? settings.soloists : ['', '']), ''] }, true)}>+ chorus</button>
-            {settings.soloists.length > 2 && <button className="link" onClick={() => onChange({ soloists: settings.soloists.slice(0, -1) }, true)}>remove last</button>}
+            {soloists.length < maxSoloChoruses && <button className="link" onClick={() => onChange({ soloists: [...soloists, soloists.length % 2 === 0 ? 'piano' : 'bass'] }, true)}>+ chorus</button>}
+            {soloists.length > 1 && <button className="link" onClick={() => onChange({ soloists: soloists.slice(0, -1) }, true)}>remove last</button>}
           </div>
         )}
         <div className="checks">

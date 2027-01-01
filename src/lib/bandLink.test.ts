@@ -38,6 +38,16 @@ test('short built-in links retain order and current keys without replacing edits
   expect(readBandLink(hash,[])).toBeNull()
 })
 
+test('soloists with trade:melody and trade:<id> round trip, legacy trade maps to trade:melody', () => {
+  const settings: PlaySettings = { ...DEFAULT_SETTINGS, solo: 'trade', soloists: ['trade:melody', 'trade:guitar', 'drums', 'off', 'piano'] }
+  expect(readBandLink(bandHash({ ...set, settings }))?.settings?.soloists).toEqual(settings.soloists)
+  const legacy: PlaySettings = { ...DEFAULT_SETTINGS, solo: 'trade', soloists: ['trade', 'piano'] }
+  expect(readBandLink(bandHash({ ...set, settings: legacy }))?.settings?.soloists).toEqual(['trade:melody', 'piano'])
+  for (const bad of ['trade:constructor', 'trade:strings']) {
+    expect(() => bandHash({ ...set, settings: { ...DEFAULT_SETTINGS, solo: 'trade', soloists: [bad] } })).toThrow()
+  }
+})
+
 test('practice overrides stay separate from the chart defaults for Reset', () => {
   const settings = { ...DEFAULT_SETTINGS, tempo: 88, transpose: 3, repeats: 5 }
   const saved = readBandLink(bandHash({ ...set, settings }))!

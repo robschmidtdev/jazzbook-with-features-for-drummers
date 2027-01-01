@@ -282,6 +282,21 @@ export function buildTimeline(song: Song, s: PlaySettings, style: StyleDef, base
       b.tradeBar = k % 4
       k++
     }
+  } else if (!loop && s.solo === 'trade' && Array.isArray(s.soloists)) {
+    // per-chorus trade fours picked as 'trade:<instrument>' or 'trade:melody' in the solo instrument list
+    const ord = new Map<number, number>()
+    for (const b of bars) if (b.role === 'solo' && !ord.has(b.chorus)) ord.set(b.chorus, ord.size)
+    const local = new Map<number, number>()
+    for (const b of bars) {
+      if (b.role !== 'solo') continue
+      const o = ord.get(b.chorus) ?? 0
+      const pick = (s.soloists[o % s.soloists.length] ?? '')
+      if (pick !== 'trade' && !pick.startsWith('trade:')) continue
+      const k = local.get(b.chorus) ?? 0
+      b.trade = Math.floor(k / 4) % 2 === 1
+      b.tradeBar = k % 4
+      local.set(b.chorus, k + 1)
+    }
   }
   return { measures, bars, spans, units, end: time, pulses: p, nextPass, loop, ends }
 }
